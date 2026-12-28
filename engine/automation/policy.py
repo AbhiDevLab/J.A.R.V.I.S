@@ -52,6 +52,7 @@ ORDINARY_ACTIONS = {
 }
 
 SENSITIVE_ACTIONS = {
+    "inspect_visual",
     "close_application",
     "open_application_and_type",
     "type_text",
@@ -166,6 +167,10 @@ def describe_action(action: Any, *, max_detail: int = 260) -> str:
     """Produce a concise approval description from the structured action."""
     action_type = str(getattr(action, "action_type", "") or "unknown").strip()
     params = getattr(action, "parameters", {}) or {}
+    if action_type == "inspect_visual":
+        source = " and ".join(params.get("sources", ()))
+        return (f"capture one image from your {source} and send it to your "
+                "OmniRoute vision model. The images may leave your computer")
     labels = {
         "close_application": "close application",
         "type_text": "type text into an application",

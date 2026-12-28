@@ -3004,9 +3004,9 @@ body.history-open #ChatBtn {
     margin-bottom: 9px;
 
     color:
-        rgba(255, 255, 255, 0.27);
+        #87c8ea;
 
-    font-size: 8px;
+    font-size: 10px;
 
     font-weight: 700;
 
@@ -3081,9 +3081,9 @@ body.history-open #ChatBtn {
 
 .settings-item-content span {
     color:
-        rgba(255, 255, 255, 0.36);
+        #a6b4c4;
 
-    font-size: 9px;
+    font-size: 11px;
 
     line-height: 1.5;
 }
@@ -3181,7 +3181,24 @@ body.history-open #ChatBtn {
 }
 
 
-/* Language selector */
+.settings-item + .settings-item {
+    margin-top: 8px;
+}
+
+.settings-item-column > label {
+    color: #e6edf5;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: -8px;
+}
+
+.settings-switch input:focus-visible + .settings-switch-slider {
+    outline: 2px solid #7dd3fc;
+    outline-offset: 3px;
+}
+
+
+/* Voice and language selectors */
 
 .settings-select {
     width: 100%;

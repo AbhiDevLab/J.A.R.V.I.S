@@ -46,6 +46,7 @@ from .filesystem import (
 from .security import request_authorization
 from engine.llm_client import ask_llm
 from engine.system_resources import discover_system_resources
+from engine.vision import inspect_visual
 
 
 def _result(
@@ -1113,6 +1114,7 @@ def execute_action(
         "type_text": _execute_type_text,
         "close_application": _execute_close_application,
         "read_application": _execute_read_application,
+        "inspect_visual": inspect_visual,
         "discover_system_resources": _execute_system_resource_discovery,
         "shell_command": _execute_shell_command,
         "open_file": _execute_filesystem_action,

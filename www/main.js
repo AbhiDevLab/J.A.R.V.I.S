@@ -445,6 +445,11 @@ $(document).ready(function () {
                 settings.voice_enabled !== false
             );
 
+            $("#SettingsVoiceEn").val(settings.voice_en || "");
+            $("#SettingsVoiceHi").val(settings.voice_hi || "");
+            $("#SettingsVoiceSpeed").val(String(settings.voice_speed || ""));
+            $("#SettingsVisionScreen").prop("checked", settings.vision_screen === true);
+            $("#SettingsVisionCamera").prop("checked", settings.vision_camera === true);
             $("#SettingsResponseLanguage").val(
                 settings.response_language ||
                 "auto"
@@ -459,9 +464,10 @@ $(document).ready(function () {
     }
 
 
-    async function saveSettings() {
+    async function saveSettings(extra = {}) {
         try {
             const settings = {
+                ...extra,
                 voice_enabled:
                     $("#SettingsVoiceEnabled")
                         .prop("checked"),
@@ -501,12 +507,16 @@ $(document).ready(function () {
                     }, 1800);
                 }
             } else {
-                console.error(
-                    "Settings were not saved."
-                );
+                throw new Error("Settings were not saved.");
             }
 
         } catch (error) {
+            await loadSettings();
+            const status = document.getElementById("SettingsSaveStatus");
+            if (status) {
+                status.textContent = "Settings could not be saved. Check your preferences.";
+                status.classList.add("is-visible");
+            }
             console.error(
                 "Settings save failed:",
                 error
@@ -635,6 +645,20 @@ $(document).ready(function () {
         }
     );
 
+
+    const preferences = {
+        SettingsVoiceEn: "voice_en",
+        SettingsVoiceHi: "voice_hi",
+        SettingsVoiceSpeed: "voice_speed",
+        SettingsVisionScreen: "vision_screen",
+        SettingsVisionCamera: "vision_camera",
+    };
+    for (const [id, key] of Object.entries(preferences)) {
+        document.getElementById(id).addEventListener("change", function () {
+            const value = this.type === "checkbox" ? this.checked : this.value;
+            saveSettings({[key]: value});
+        });
+    }
 
     let continuousListeningTransition = false;
 

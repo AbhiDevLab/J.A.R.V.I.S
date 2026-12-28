@@ -29,7 +29,9 @@ def start(
     mic_busy_event=None,
     continuous_listening_event=None,
     hotword_paused_event=None,
-    ):
+    ready_event=None,
+    wake_event=None,
+):
     
     # Configure shared audio state for command.py.
     from engine.command import configure_audio_control
@@ -40,6 +42,8 @@ def start(
         mic_busy_event=mic_busy_event,
         continuous_listening_event=continuous_listening_event,
         hotword_paused_event=hotword_paused_event,
+        ready_event=ready_event,
+        wake_event=wake_event,
     )
     
     # If dotenv was missing earlier, print a hint only when start runs.

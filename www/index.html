@@ -743,6 +743,36 @@
           </div>
 
           <div class="settings-item settings-item-column">
+            <label for="SettingsVoiceEn">English voice</label>
+            <select id="SettingsVoiceEn" class="settings-select">
+              <option value="">Use configured voice</option>
+              <option value="bm_daniel">Daniel · British</option>
+              <option value="bm_george">George · British</option>
+              <option value="bf_emma">Emma · British</option>
+              <option value="am_michael">Michael · American</option>
+              <option value="af_heart">Heart · American</option>
+            </select>
+            <label for="SettingsVoiceHi">Hindi voice</label>
+            <select id="SettingsVoiceHi" class="settings-select">
+              <option value="">Use configured voice</option>
+              <option value="hm_omega">Omega</option>
+              <option value="hm_psi">Psi</option>
+              <option value="hf_alpha">Alpha</option>
+              <option value="hf_beta">Beta</option>
+            </select>
+            <label for="SettingsVoiceSpeed">Speaking speed</label>
+            <select id="SettingsVoiceSpeed" class="settings-select">
+              <option value="">Use configured speed</option>
+              <option value="0.8">0.8×</option>
+              <option value="0.9">0.9×</option>
+              <option value="0.96">0.96×</option>
+              <option value="1">1×</option>
+              <option value="1.1">1.1×</option>
+              <option value="1.25">1.25×</option>
+            </select>
+          </div>
+
+          <div class="settings-item settings-item-column">
             <div class="settings-item-content">
               <strong>Hands-free listening</strong>
               <span>Use the purple voice-wave button beside the microphone in either message bar to start or pause continuous listening. JARVIS only activates it after authentication.</span>
@@ -767,6 +797,36 @@
 
               <option value="hi">Hindi</option>
             </select>
+          </div>
+        </section>
+
+        <section class="settings-group">
+          <span class="settings-group-label">Visual questions</span>
+          <div class="settings-item settings-item-column">
+            <div class="settings-item-content">
+              <strong>Ask before each capture</strong>
+              <span>After you say “confirm”, JARVIS sends one image per requested source to your configured OmniRoute vision model. Images may leave your computer.</span>
+            </div>
+          </div>
+          <div class="settings-item">
+            <div class="settings-item-content">
+              <strong>Primary screen</strong>
+              <span>Try “Read my screen and explain this error.”</span>
+            </div>
+            <label class="settings-switch">
+              <input id="SettingsVisionScreen" type="checkbox" aria-label="Allow screen questions" />
+              <span class="settings-switch-slider"></span>
+            </label>
+          </div>
+          <div class="settings-item">
+            <div class="settings-item-content">
+              <strong>Camera</strong>
+              <span>Try “Look through my camera and describe this object.”</span>
+            </div>
+            <label class="settings-switch">
+              <input id="SettingsVisionCamera" type="checkbox" aria-label="Allow camera questions" />
+              <span class="settings-switch-slider"></span>
+            </label>
           </div>
         </section>
 

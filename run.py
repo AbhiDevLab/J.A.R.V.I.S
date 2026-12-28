@@ -158,104 +158,32 @@ def ensure_omniroute():
     sys.exit(1)
 
 # To run Jarvis
-def startJarvis(
-    interrupt_event,
-    speaking_event,
-    mic_busy_event,
-    continuous_listening_event,
-    hotword_paused_event,
-):
-    print("Process 1 is running...")
-
+def startJarvis(*events):
     from main import start
+    start(*events)
 
-    start(
-        interrupt_event=interrupt_event,
-        speaking_event=speaking_event,
-        mic_busy_event=mic_busy_event,
-        continuous_listening_event=continuous_listening_event,
-        hotword_paused_event=hotword_paused_event,
-    )
 
-# To run hotword
-def listenHotword(
-    interrupt_event,
-    speaking_event,
-    mic_busy_event,
-    continuous_listening_event,
-    hotword_paused_event,
-):
-    print("Process 2 is running...")
+def listenHotword(*events):
+    from engine.wake_word import listen
+    listen(*events)
 
-    from engine.features import hotword
 
-    hotword(
-        interrupt_event=interrupt_event,
-        speaking_event=speaking_event,
-        mic_busy_event=mic_busy_event,
-        continuous_listening_event=continuous_listening_event,
-        hotword_paused_event=hotword_paused_event,
-    )
-
-# Start all processes
 if __name__ == "__main__":
-    
     ensure_omniroute()
-    # Shared process-safe audio control signals.
-    #
-    # interrupt_event:
-    #   Hotword process sets this when "Jarvis" is detected
-    #   while JARVIS is speaking.
-    #
-    # speaking_event:
-    #   Main process sets this while TTS is speaking.
-    #
-    # mic_busy_event:
-    #   Main process sets this while SpeechRecognition owns
-    #   the microphone for a user query.
-    #
-    # continuous_listening_event:
-    #   Pauses Porcupine while the hands-free listener owns
-    #   the microphone between voice requests.
-    interrupt_event = multiprocessing.Event()
-    speaking_event = multiprocessing.Event()
-    mic_busy_event = multiprocessing.Event()
-    continuous_listening_event = multiprocessing.Event()
-    hotword_paused_event = multiprocessing.Event()
-
-    # Start GUI / main JARVIS process.
-    p1 = multiprocessing.Process(
-        target=startJarvis,
-        args=(
-            interrupt_event,
-            speaking_event,
-            mic_busy_event,
-            continuous_listening_event,
-            hotword_paused_event,
-        ),
+    # Shared, level-triggered events avoid a global Windows keyboard shortcut.
+    interrupt, speaking, busy, continuous, paused, ready, wake, shutdown = (
+        multiprocessing.Event() for _ in range(8)
     )
-
-    # Start hotword listener process.
-    p2 = multiprocessing.Process(
-        target=listenHotword,
-        args=(
-            interrupt_event,
-            speaking_event,
-            mic_busy_event,
-            continuous_listening_event,
-            hotword_paused_event,
-        ),
-    )
-
+    events = interrupt, speaking, busy, continuous, paused, ready, wake
+    p1 = multiprocessing.Process(target=startJarvis, args=events)
+    p2 = multiprocessing.Process(target=listenHotword, args=(*events, shutdown))
     p1.start()
     p2.start()
-
-    # Wait for the main Jarvis process to complete.
-    p1.join()
-
-    # Terminate the hotword process when Jarvis stops.
-    if p2.is_alive():
-        p2.terminate()
-        p2.join()
-
-    print("System Stop")
+    try:
+        p1.join()
+    finally:
+        shutdown.set()
+        p2.join(timeout=3)
+        if p2.is_alive():
+            p2.terminate()
+            p2.join()

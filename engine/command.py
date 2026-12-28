@@ -7,6 +7,11 @@ from datetime import datetime, timezone
 import speech_recognition as sr
 import eel
 
+from engine import duplex, vision
+from engine.wake_word import (
+    should_pause_hotword as _should_pause_hotword,
+    route_hotword_activation as _route_hotword_activation,
+)
 from engine.tts import speak as _tts_speak
 from engine.stt import detect_text_language, transcribe_audio
 from engine.llm_client import ask_llm, LLMRequestError
@@ -62,6 +67,9 @@ _hotword_paused_event = None
 _continuous_thread = None
 _continuous_thread_lock = threading.Lock()
 _assistant_ready = False
+_ready_event = None
+_command_lock = threading.Lock()
+_microphone_lock = threading.Lock()
 _continuous_input_queue = queue.Queue()
 
 
@@ -124,20 +132,18 @@ def _configure_continuous_recognizer(recognizer):
     )
 
 
-def _should_pause_hotword(continuous_mode, mic_busy, speaking):
-    """Keep Porcupine off the device except during a continuous-mode TTS window."""
-    return bool(mic_busy) or (bool(continuous_mode) and not bool(speaking))
-
-
-def _route_hotword_activation(continuous_mode, speaking, interrupt_event):
-    """Route a wake-word hit to TTS interruption or the normal wake action."""
-    if speaking:
-        if interrupt_event is not None:
-            interrupt_event.set()
-        return "interrupted"
-    if continuous_mode:
-        return "ignored"
-    return "activate"
+def _dispatch_wakes(wake_event):
+    """Consume one wake in the authenticated assistant without injecting keystrokes."""
+    while True:
+        wake_event.wait()
+        try:
+            if _assistant_ready and not _continuous_listening_event.is_set():
+                _safe_display("ShowSiriWave")
+                allCommands()
+        except Exception as exc:
+            print(f"Wake request failed ({type(exc).__name__}).")
+        finally:
+            wake_event.clear()
 
 
 def _continuous_listening_loop(stop_event):
@@ -249,10 +255,19 @@ def _continuous_listening_loop(stop_event):
         )
 
 
+def is_assistant_ready():
+    return _assistant_ready
+
+
 def set_assistant_ready(ready=True):
     """Enable automatic listening only after the authentication flow succeeds."""
     global _assistant_ready
     _assistant_ready = bool(ready)
+    if _ready_event is not None:
+        if _assistant_ready:
+            _ready_event.set()
+        else:
+            _ready_event.clear()
 
     if not _assistant_ready:
         setContinuousListening(False)
@@ -293,9 +308,12 @@ def setContinuousListening(enabled):
                     "message": "The previous microphone session is still stopping. Try again shortly.",
                 }
 
+            if _command_lock.locked() or _microphone_lock.locked():
+                return {
+                    "success": False, "enabled": False,
+                    "message": "Wait for the active request to finish before enabling voice mode.",
+                }
             stop_event = threading.Event()
-            if _hotword_paused_event is not None:
-                _hotword_paused_event.clear()
             _continuous_listening_event.set()
             _continuous_thread = threading.Thread(
                 target=_continuous_listening_loop,
@@ -534,13 +552,15 @@ def configure_audio_control(
     mic_busy_event=None,
     continuous_listening_event=None,
     hotword_paused_event=None,
+    ready_event=None,
+    wake_event=None,
 ):
     """Configure shared audio-control events supplied by run.py."""
     global _interrupt_event
     global _speaking_event
     global _mic_busy_event
     global _continuous_listening_event
-    global _hotword_paused_event
+    global _hotword_paused_event, _ready_event
 
     _interrupt_event = interrupt_event
     _speaking_event = speaking_event
@@ -548,6 +568,10 @@ def configure_audio_control(
     if continuous_listening_event is not None:
         _continuous_listening_event = continuous_listening_event
     _hotword_paused_event = hotword_paused_event
+    _ready_event = ready_event
+    if wake_event is not None:
+        threading.Thread(target=_dispatch_wakes, args=(wake_event,),
+                         daemon=True, name="jarvis-wake-dispatch").start()
 
 
 def _safe_display(fn, *args, **kwargs):
@@ -585,12 +609,29 @@ def speak(
             return False
 
     try:
-        return _tts_speak(
+        window = None
+        if (respect_voice_setting and _assistant_ready and duplex.enabled()
+                and threading.current_thread() is _continuous_thread
+                and _continuous_listening_event.is_set()
+                and all(event is not None for event in (
+                    _interrupt_event, _speaking_event, _mic_busy_event, _hotword_paused_event
+                ))
+                and get_interaction_state().state_type != "authorization_confirmation"):
+            window = duplex.PlaybackWindow(
+                _speaking_event, _interrupt_event, _mic_busy_event,
+                _hotword_paused_event, _continuous_listening_event, _microphone_lock,
+            )
+        interrupted = _tts_speak(
             text,
             language=language,
             interrupt_event=_interrupt_event,
-            speaking_event=_speaking_event,
+            speaking_event=window or _speaking_event,
         )
+        if interrupted and window is not None:
+            reply = window.reply(text)
+            if reply is not None and _continuous_listening_event.is_set():
+                _continuous_input_queue.put(reply)
+        return interrupted
     except Exception as exc:
         # Keep the already-rendered text answer usable when the audio device
         # or TTS engine fails. A voice failure must not discard the response.
@@ -621,10 +662,14 @@ def takecommand(
     if recognizer is None:
         r.pause_threshold = 1
 
+    if not _microphone_lock.acquire(blocking=False):
+        return ("", "") if return_language else ""
     if _mic_busy_event is not None:
         _mic_busy_event.set()
 
     try:
+        if _hotword_paused_event is not None and not _hotword_paused_event.wait(2):
+            raise RuntimeError("The wake listener did not release the microphone.")
         with sr.Microphone() as source:
             print("Listening ....")
             _safe_display(
@@ -718,6 +763,7 @@ def takecommand(
     finally:
         if _mic_busy_event is not None:
             _mic_busy_event.clear()
+        _microphone_lock.release()
 
 
 def _language_name(language):
@@ -867,6 +913,15 @@ def allCommands(message=1, *, voice_input=None, detected_language=None):
             )
             return {"success": True, "queued": True}
 
+    if not _command_lock.acquire(blocking=False):
+        return {"success": False, "message": "Another command is in progress."}
+    try:
+        return _run_command(message, voice_input, detected_language)
+    finally:
+        _command_lock.release()
+
+
+def _run_command(message, voice_input, detected_language):
     # Initial query comes either from the microphone or the text box. The
     # continuous-listener worker supplies an already captured voice transcript.
     is_voice_input = (
@@ -980,6 +1035,21 @@ def allCommands(message=1, *, voice_input=None, detected_language=None):
                     "I didn't catch that. Please try again.",
                     language="en",
                 )
+                break
+
+            # Require an explicit user request. An interpreted command, image
+            # response, or implicit retry cannot silently request a capture.
+            sources = vision.requested_sources(raw_transcript)
+            if sources:
+                preference = load_settings().get("response_language", "auto")
+                language = preference if preference in {"en", "hi"} else query_language
+                answer = vision.handle_question(
+                    raw_transcript, language, sources, _assistant_ready, execute_action,
+                )
+                # Escape visual output using the plain-text renderer and never
+                # feed it into the router, conversation, traces or memory.
+                _safe_display("receiverText", answer)
+                speak(answer, display=False, language=language, respect_voice_setting=True)
                 break
 
             # A clear rejection cancels only the outstanding confirmation.
@@ -1830,10 +1900,11 @@ def allCommands(message=1, *, voice_input=None, detected_language=None):
                         route="conversation", outcome="interrupted",
                         latency_ms=(time.perf_counter() - trace_started_at) * 1000.0,
                     )
-                    print(
-                        "Speech was interrupted by "
-                        "the JARVIS hotword."
-                    )
+                    if threading.current_thread() is _continuous_thread:
+                        # The continuous worker consumes any captured AEC reply
+                        # exactly once. A plain wake hit resumes normal capture.
+                        break
+                    print("Speech was interrupted by the JARVIS hotword.")
 
                     _safe_display(
                         "ShowSiriWave"

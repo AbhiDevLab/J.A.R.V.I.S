@@ -4,16 +4,33 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 from typing import Any
 
 
-_SETTINGS_LOCK = Lock()
+_SETTINGS_LOCK = RLock()
+
+ENGLISH_VOICES = {"bm_daniel", "bm_george", "bf_emma", "am_michael", "af_heart"}
+HINDI_VOICES = {"hm_omega", "hm_psi", "hf_alpha", "hf_beta"}
+
+
+def voice_speed(value, default=None):
+    try:
+        speed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return round(speed, 2) if 0.7 <= speed <= 1.4 else default
+
 
 _DEFAULT_SETTINGS: dict[str, Any] = {
     "voice_enabled": True,
     "response_language": "auto",
     "continuous_listening": False,
+    "voice_en": "",
+    "voice_hi": "",
+    "voice_speed": None,
+    "vision_screen": False,
+    "vision_camera": False,
 }
 
 
@@ -58,7 +75,14 @@ def _ensure_settings_file() -> None:
 def _normalise_settings(
     settings: dict[str, Any],
 ) -> dict[str, Any]:
+    english = str(settings.get("voice_en", ""))
+    hindi = str(settings.get("voice_hi", ""))
     return {
+        "voice_en": english if english in ENGLISH_VOICES else "",
+        "voice_hi": hindi if hindi in HINDI_VOICES else "",
+        "voice_speed": voice_speed(settings.get("voice_speed")),
+        "vision_screen": settings.get("vision_screen") is True,
+        "vision_camera": settings.get("vision_camera") is True,
         "voice_enabled": bool(
             settings.get(
                 "voice_enabled",
@@ -139,7 +163,7 @@ def save_settings(
         try:
             _ensure_settings_file()
 
-            normalised =_normalise_settings(settings)
+            normalised = _normalise_settings(settings)
 
             if normalised[
                 "response_language"
@@ -167,34 +191,15 @@ def save_settings(
                 f"Settings save error: {exc}"
             )
 
-            return load_settings()
+            raise
 
 
 def update_settings(
     updates: dict[str, Any],
 ) -> dict[str, Any]:
-    current = load_settings()
-
-    if "voice_enabled" in updates:
-        current["voice_enabled"] = bool(
-            updates["voice_enabled"]
-        )
-
-    if "response_language" in updates:
-        current["response_language"] = (
-            str(
-                updates[
-                    "response_language"
-                ]
-            )
-            .strip()
-            .lower()
-        )
-
-    if "continuous_listening" in updates:
-        current["continuous_listening"] = _as_bool(
-            updates["continuous_listening"],
-            current["continuous_listening"],
-        )
-
-    return save_settings(current)
+    with _SETTINGS_LOCK:
+        current = load_settings()
+        for key in _DEFAULT_SETTINGS:
+            if key in updates:
+                current[key] = updates[key]
+        return save_settings(current)

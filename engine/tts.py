@@ -13,6 +13,8 @@ from threading import Lock
 
 import pyttsx3
 
+from engine.settings_store import load_settings, voice_speed
+
 try:
     import soundfile as sf  # type: ignore
 except Exception:
@@ -211,49 +213,22 @@ def _select_kokoro_voice(
         "auto",
     ).strip().lower()
 
-    def _english_voice():
-        voice = os.getenv(
-            "JARVIS_TTS_EN_VOICE",
-            "am_michael",
-        )
-        # Kokoro's b language pipeline is used by British voices.
-        language_code = "b" if voice.lower().startswith(("bm_", "bf_")) else "a"
-        return language_code, voice
+    settings = load_settings()
+    if detected not in {"hi", "hi-in", "hindi", "en", "en-in", "en-us", "english"}:
+        detected = configured
+    if detected in {"hi", "hi-in", "hindi"} or (
+        detected not in {"en", "en-in", "en-us", "english"} and _contains_devanagari(text)
+    ):
+        return "h", settings.get("voice_hi") or os.getenv("JARVIS_TTS_HI_VOICE", "hm_omega")
+    voice = settings.get("voice_en") or os.getenv("JARVIS_TTS_EN_VOICE", "am_michael")
+    return ("b" if voice.lower().startswith(("bm_", "bf_")) else "a"), voice
 
-    if detected in {"hi", "hi-in", "hindi"}:
-        return (
-            "h",
-            os.getenv(
-                "JARVIS_TTS_HI_VOICE",
-                "hm_omega",
-            ),
-        )
 
-    if detected in {"en", "en-in", "en-us", "english"}:
-        return _english_voice()
+def _speech_speed():
+    return load_settings().get("voice_speed") or voice_speed(
+        os.getenv("JARVIS_KOKORO_SPEED"), 1.0
+    )
 
-    if configured in {"hi", "hi-in", "hindi"}:
-        return (
-            "h",
-            os.getenv(
-                "JARVIS_TTS_HI_VOICE",
-                "hm_omega",
-            ),
-        )
-
-    if configured in {"en", "en-in", "en-us", "english"}:
-        return _english_voice()
-
-    if _contains_devanagari(text):
-        return (
-            "h",
-            os.getenv(
-                "JARVIS_TTS_HI_VOICE",
-                "hm_omega",
-            ),
-        )
-
-    return _english_voice()
 
 def _safe_unlink(path: Path) -> None:
     for _ in range(5):
@@ -310,12 +285,7 @@ def _synthesize_kokoro(
 
     pipeline = _get_kokoro_pipeline(language_code)
 
-    speed = float(
-        os.getenv(
-            "JARVIS_KOKORO_SPEED",
-            "1.0",
-        )
-    )
+    speed = _speech_speed()
 
     split_pattern = r"\n+"
 
@@ -437,7 +407,7 @@ def _speak_with_sapi(text: str, interrupt_event=None, speaking_event=None) -> bo
     voices = engine.getProperty("voices")
     if voices:
         engine.setProperty("voice", voices[0].id)
-    engine.setProperty("rate", 174)
+    engine.setProperty("rate", round(174 * (load_settings().get("voice_speed") or 1.0)))
 
     if interrupt_event is not None:
         interrupt_event.clear()
