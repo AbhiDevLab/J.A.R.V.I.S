@@ -8,8 +8,11 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 
 > **Stable/default branch:** `master`  
 > **Active development branch:** `test-jarvis`  
-> **Documentation checkpoint:** 7 November 2026  
-> **Latest owner-reported local baseline:** `149 passed, 6 warnings` in 17.05 seconds on `test-jarvis`, before the current Phase 8.9 context-integration change. This branch adds four regression tests; use its CI result for the updated total.
+> **Development status · 28 December 2026**
+>
+> Phase 9 voice and vision features are implemented on `test-jarvis`. Live device and model checks remain open.
+>
+> [Phase 9 progress](#phase-9-progress) · [Full roadmap](JARVIS_ROADMAP.md) · [Windows checks](docs/phase-9-windows.md) · [Test results](#test-results)
 
 ---
 
@@ -222,8 +225,7 @@ clear_memories(memory_type="episodic")     # Permanently delete all episodic mem
 
 There is not yet a HUD control for memory review/cleanup. Use these helpers deliberately: `clear_memories()` without a type deletes all memory records.
 
-**Current boundaries:** retrieval is lexical, not embedding/vector-based; automatic extraction adds an LLM request only for likely durable statements; there is no dedicated UI for reviewing or deleting memories. The wider Phase 8 remains incomplete while conversation summarization, broader follow-up resolution, structured intent detection, failure recovery, provider fallback, and end-to-end validation remain open. Phase 8.3 profile/context changes are implemented in the branch but still require local regression validation.
-
+The memory store uses lexical retrieval. Embedding-based search and a dedicated memory management UI remain future work. See the [roadmap](JARVIS_ROADMAP.md) for the outstanding live checks.
 
 ### Phase 8.3 — Structured User Profile / Preferences / Working Context
 
@@ -621,9 +623,11 @@ J.A.R.V.I.S/
 │   ├── context_interpreter.py
 │   ├── conversation.py
 │   ├── conversation_summary.py
+│   ├── duplex.py
 │   ├── intelligence_context.py
 │   ├── intent_classifier.py
 │   ├── interaction_state.py
+│   ├── interaction_trace.py
 │   ├── legacy_routing.py
 │   ├── llm_client.py
 │   ├── llm_recovery.py
@@ -633,8 +637,11 @@ J.A.R.V.I.S/
 │   ├── reference_resolver.py
 │   ├── settings_store.py
 │   ├── stt.py
+│   ├── system_resources.py
 │   ├── tts.py
-│   └── user_context.py
+│   ├── user_context.py
+│   ├── vision.py
+│   └── wake_word.py
 │
 ├── tests/
 │   ├── test_application_automation.py
@@ -642,26 +649,35 @@ J.A.R.V.I.S/
 │   ├── test_command_recovery.py
 │   ├── test_context_interpreter.py
 │   ├── test_contextual_followups.py
+│   ├── test_continuous_listening.py
+│   ├── test_continuous_listening_ui.py
 │   ├── test_conversation_summarization.py
 │   ├── test_conversation_ui_regression.py
-│   ├── test_dialogue_selection.py
-│   ├── test_filesystem_matching.py
 │   ├── test_intelligence_context.py
 │   ├── test_intent_classifier.py
+│   ├── test_interaction_trace.py
 │   ├── test_legacy_routing.py
 │   ├── test_llm_client.py
 │   ├── test_llm_recovery.py
 │   ├── test_memory.py
 │   ├── test_open_file_routing.py
+│   ├── test_permission_architecture.py
 │   ├── test_persona_tts.py
+│   ├── test_phase8_e2e.py
+│   ├── test_phase9_handoff.py
+│   ├── test_phase9_vision.py
+│   ├── test_phase9_voice_interruption.py
 │   ├── test_reference_resolver.py
-│   ├── test_security_authorization.py
 │   ├── test_speech_filename_matching.py
+│   ├── test_system_resource_routing.py
+│   ├── test_system_resource_ui_contract.py
+│   ├── test_system_resources.py
 │   └── test_user_context.py
 │
 ├── www/
 │   ├── index.html
 │   ├── controller.js
+│   ├── main.js
 │   └── style.css
 │
 ├── main.py
@@ -817,39 +833,21 @@ When `run.py` is used, the application manages the main JARVIS process and hotwo
 
 # 🧪 Testing
 
-The current checked-in test modules include:
+### Test results
 
-- `tests/test_context_interpreter.py`
-- `tests/test_contextual_followups.py`
-- `tests/test_speech_filename_matching.py`
-- `tests/test_conversation_summarization.py`
-- `tests/test_conversation_ui_regression.py`
-- `tests/test_chat_timestamps.py`
-- `tests/test_dialogue_selection.py`
-- `tests/test_filesystem_matching.py`
-- `tests/test_memory.py`
-- `tests/test_persona_tts.py`
-- `tests/test_security_authorization.py`
-- `tests/test_open_file_routing.py`
-- `tests/test_user_context.py`
-- `tests/test_application_automation.py`
-- `tests/test_command_recovery.py`
-- `tests/test_intent_classifier.py`
-- `tests/test_legacy_routing.py`
-- `tests/test_llm_client.py`
-- `tests/test_llm_recovery.py`
-- `tests/test_reference_resolver.py`
-- `tests/test_intelligence_context.py` (Phase 8.9 shared-context integration)
+Run `python -m pytest -q` from the repository root. These results refer to [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) on `test-jarvis`.
 
-Run the full suite from the repository root:
+| Environment | Result | Scope |
+| --- | --- | --- |
+| Owner's Windows installation | **411 passed**, 6 warnings in 229.31 seconds | Full local pytest run reported by the owner |
+| [GitHub Actions #130](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/52306351575) | **389 passed**, 5 warnings | Regression suite in the GitHub checkout |
+| Windows voice job in the same run | **20 passed** | A subset of the regression tests using simulated devices |
 
-~~~bash
-python -m pytest -v
-~~~
+Test discovery can differ between a local checkout and CI. Live microphone, speaker, camera and vision-model checks are tracked in the [Phase 9 Windows checklist](docs/phase-9-windows.md).
 
-Owner-reported local regression checkpoint on 2026-11-07: `149 passed, 6 warnings` in 17.05 seconds using `python -m pytest -q` on `test-jarvis`. This checkpoint includes the merged application reading/closing work and flattened Notepad text regression. The current Phase 8.9 integration branch adds four shared-context tests; its updated total must be taken from the PR's CI result rather than inferred from this earlier baseline.
+The [tracked tests](tests/) include [voice interruption](tests/test_phase9_voice_interruption.py), [microphone handoff](tests/test_phase9_handoff.py) and [visual permissions and requests](tests/test_phase9_vision.py).
 
-The conversation viewer provides a **History** button while viewing a saved chat. Closing the viewer with Escape restores the main HUD and hides the SiriWave screen. User and assistant messages display separate timestamps in local date/time, with UTC timestamps available on hover; saved chats retain separate timestamps in MongoDB while older records fall back to their existing turn timestamp. The owner confirmed chat switching, Escape recovery, and live long-conversation continuity. Phase 8.4 is closed. Phases 8.5–8.8 have substantial implementation and regression coverage; broader live validation and Phase 8.9 end-to-end integration remain in progress.
+The conversation viewer provides a **History** button while viewing a saved chat. Closing the viewer with Escape restores the main HUD and hides the SiriWave screen. User and assistant messages display separate timestamps in local date/time, with UTC timestamps available on hover; saved chats retain separate timestamps in MongoDB while older records fall back to their existing turn timestamp. The owner confirmed chat switching, Escape recovery, and live long-conversation continuity. Phase 8.4 is closed. The Phase 8.9 command pipeline has automated end-to-end coverage. Broader live Phase 8 validation remains open.
 
 ~~~bash
 python -m pytest -v tests/test_conversation_ui_regression.py
@@ -882,50 +880,41 @@ This avoids using the entire application as the only test harness.
 
 # 🗺️ Current Development Roadmap
 
-The roadmap is maintained in `JARVIS_ROADMAP.md`.
+The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, automated tests and live verification separately.
 
-Current branch assessment (7 November 2026):
+| Phase | Focus | Status on `test-jarvis` |
+| --- | --- | --- |
+| 6 | Conversational system | ✅ Complete |
+| 7 | Desktop automation | ✅ Secure automation, application control and filesystem automation complete |
+| 8 | Intelligence and context | 🟡 Live validation and the final checkpoint remain open |
+| 9 | Advanced voice and vision | 🟡 Implemented and regression-tested. Live hardware and vision-model checks remain open |
+| 10 | AI provider and model configuration | Planned |
+| 11 | UI and experience polish | Planned |
+| 12 | Production and release | Planned |
 
-~~~text
-Phase 6
-  ✅ Conversational System
-        ↓
-Phase 7
-  ✅ Desktop Automation / Agent
-      ├─ 7.1 ✅ Secure automation foundation
-      ├─ 7.2 ✅ Desktop application control
-      └─ 7.3 ✅ Filesystem automation; owner-reported local E2E checkpoint
-        ↓
-Phase 8
-  🟡 Intelligence / Context — implementation substantially present; final live E2E open
-      ├─ 8.1 ✅ Contextual interpretation foundation
-      ├─ 8.2 ✅ SQLite semantic + episodic memory
-      ├─ 8.3 ✅ Structured user profile/preferences
-      ├─ 8.4 ✅ Rolling conversation summaries
-      ├─ 8.5 🟡 Selection and reference index implemented; broader live task-continuity checks open
-      ├─ 8.6 🟡 Structured intent classifier implemented; live routing checks open
-      ├─ 8.7 🟡 Error recovery implemented and regression-tested; live device/failure checks open
-      ├─ 8.8 ✅ OmniRoute bounded retry + fallback-model implementation and CI coverage
-      └─ 8.9 🟡 Shared per-turn context integration underway; complete E2E checkpoint open
-        ↓
-Phase 9
-  ⏳ Advanced Voice + Vision
-        ↓
-Phase 10
-  ⏳ AI Provider / Model Configuration
-        ↓
-Phase 11
-  ⏳ UI + Experience Polish
-        ↓
-Phase 12
-  ⏳ Production / Release
-~~~
+### Phase 9 progress
 
-The Phase 8 objective is:
+| Milestone | Available now | Remaining Windows check |
+| --- | --- | --- |
+| 9.1 Continuous listening | Authenticated hands-free mode with pause and restart | Core listening verified. Check both waveform buttons |
+| 9.2 Speech interruption | Follow-up replies without another wake word, wake-word interruption and optional echo cancellation | Check timing, speech preservation and false interruptions on your devices |
+| 9.3 Wake-word reliability | JARVIS filters duplicate wake words and retries after device errors | Reconnect the microphone and verify one activation per request |
+| 9.4 Voice preferences | English and Hindi Kokoro voices and speed in Settings | Listen in both languages and verify preferences after restart |
+| 9.5 Screen understanding | Ask a question about the primary screen | Verify an answer and a cancelled request |
+| 9.6 Camera interaction | Ask a question about one webcam image | Check camera selection, image quality and release |
+| 9.7 Multimodal commands | Compare screen and camera images in one request | Validate a comparison with a model that supports two images |
+
+**Speech interruption** defaults to saying “Jarvis” during playback. Keep wake-word-free interruption disabled until the [echo cancellation checks](docs/phase-9.2-voice-interaction.md) pass on the target devices.
+
+**Visual questions** require an image-capable `OMNIROUTE_VISION_MODEL` in the local `.env` file. Screen and camera access start disabled. Enable each source separately in **Settings → Visual questions**. After a fresh spoken confirmation, JARVIS sends one image per requested source through OmniRoute. The images may leave your computer.
+
+See the [Windows setup and validation guide](docs/phase-9-windows.md) for the remaining checks.
+
+### Phase 8 objective
 
 > Give JARVIS the ability to infer what the user means from imperfect speech, conversation history, memory, and current interaction state.
 
-The codebase now contains a contextual interpreter, rolling conversation summaries, temporary interaction state, SQLite-backed semantic/episodic memory, structured user profile/preferences, a bounded cross-turn reference index, structured intent classification, error recovery, and OmniRoute retry/fallback behavior. On 7 November 2026 the owner reported `149 passed, 6 warnings` locally on `test-jarvis`; the current Phase 8.9 branch adds a shared context snapshot and three additional integration tests, pending CI.
+Phases 8.1–8.4 and 8.8 are complete. Live checks remain open for contextual follow-ups, intent routing, error recovery, the integrated command pipeline and local interaction tracing, including its opt-out setting.
 
 ### Remaining Phase 8 work
 
@@ -936,7 +925,7 @@ The codebase now contains a contextual interpreter, rolling conversation summari
 - Reconcile legacy application, YouTube, and messaging routes with the structured action-history path where required; do not bypass existing security gates.
 - Finish Phase 8.9 end-to-end validation, then record and commit the final Phase 8 checkpoint.
 
-The last owner-reported local baseline on `test-jarvis` was `149 passed, 6 warnings` on 7 November 2026. This baseline predates the current Phase 8.9 integration branch, which adds three tests for the shared per-turn context snapshot. Its updated total and CI status must be read from the pull request checks, not inferred from the earlier baseline.
+See [JARVIS_ROADMAP.md](JARVIS_ROADMAP.md) for the detailed validation checklist, including Phase 8.10 interaction tracing.
 
 ---
 

@@ -378,6 +378,8 @@ Implementation checkpoint (2026-11-07, branch `phase-8-reliability-2026-11-07`):
 
 **Implementation checkpoint · 28 December 2026** — [`3890e80`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/3890e80b524455051e06e23bb2bfaa112c80df68) on `test-jarvis`. [GitHub Actions #129](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/52305970084) passed 389 regression tests with five warnings and 20 Windows voice tests. The Windows job repeats a subset of the suite with simulated devices.
 
+**Windows regression checkpoint** — The project owner ran `python -m pytest -q` after pulling [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) and reported **411 passed, 6 warnings in 229.31 seconds**. [GitHub Actions #130](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/52306351575) at that commit passed 389 regression tests and repeated 20 voice tests on Windows with simulated devices. Live device and model checks remain open.
+
 **Phase status** 🟡 Code and automated checks are in place. Complete the [Windows checks](docs/phase-9-windows.md) before recording a final Phase 9 checkpoint.
 
 ## Phase 9.1 — Continuous Listening Engine
