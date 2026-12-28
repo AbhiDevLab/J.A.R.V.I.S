@@ -513,18 +513,19 @@ Planned checklist:
 
 # Phase 11 — UI / Experience Polish
 
-The cinematic UI receives its final dedicated polish pass.
+The [desktop interface guide](docs/phase-11-ui.md) covers controls, automated checks and the deferred Windows walkthrough.
 
-- [ ] Smoother animations
-- [ ] Better transitions
-- [ ] Responsive behavior
-- [ ] Loading states
-- [ ] Richer visual feedback
-- [ ] Performance optimization
-- [ ] Accessibility
-- [ ] Polished error states
+- [x] Smoother animations with a frame-paced particle orb and voice waveform
+- [x] Better transitions between sign-in, requests, replies and conversation panels
+- [x] Responsive behavior in narrow, short and full desktop windows
+- [x] Loading states for sign-in, commands, history and preferences
+- [x] Richer visual feedback for speech, active listening, saved preferences and persistent replies
+- [x] Performance optimization through paused offscreen animation, bounded resolution and local assets
+- [x] Accessibility support for keyboard navigation, focus, announcements and reduced motion
+- [x] Polished error states for unavailable history, settings, voice and desktop connections
+- [ ] Complete the [live Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) and record the final checkpoint
 
-**Phase status:** ⏳ Not started
+**Phase status** 🟡 Implementation complete. Automated regression and simulated browser checks passed. Live validation is deferred.
 
 ---
 
@@ -597,7 +598,7 @@ PHASE 10
   ⏳ AI Provider / Model Configuration
         ↓
 PHASE 11
-  ⏳ UI + Experience Polish
+  🟡 UI + Experience Polish — implementation complete, live Windows walkthrough open
         ↓
 PHASE 12
   ⏳ Production / Release

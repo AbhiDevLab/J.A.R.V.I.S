@@ -111,7 +111,8 @@ def _normalise_settings(
     }
 
 
-def load_settings() -> dict[str, Any]:
+def load_settings(*, strict: bool = False) -> dict[str, Any]:
+    """Runtime callers can use defaults. The editor must report unreadable data."""
     with _SETTINGS_LOCK:
         try:
             _ensure_settings_file()
@@ -151,9 +152,9 @@ def load_settings() -> dict[str, Any]:
                 f"Settings load error: {exc}"
             )
 
-            return dict(
-                _DEFAULT_SETTINGS
-            )
+            if strict:
+                raise
+            return dict(_DEFAULT_SETTINGS)
 
 
 def save_settings(
@@ -196,9 +197,11 @@ def save_settings(
 
 def update_settings(
     updates: dict[str, Any],
+    *,
+    strict: bool = False,
 ) -> dict[str, Any]:
     with _SETTINGS_LOCK:
-        current = load_settings()
+        current = load_settings(strict=strict)
         for key in _DEFAULT_SETTINGS:
             if key in updates:
                 current[key] = updates[key]

@@ -360,18 +360,10 @@ def setContinuousListening(enabled):
 def getSettings():
     """Return persistent JARVIS user settings."""
     try:
-        return load_settings()
-
+        return load_settings(strict=True)
     except Exception as exc:
-        print(
-            f"Settings API error: {exc}"
-        )
-
-        return {
-            "voice_enabled": True,
-            "response_language": "auto",
-            "continuous_listening": False,
-        }
+        print(f"Settings API error: {exc}")
+        return {"success": False}
 
 
 @eel.expose
@@ -384,7 +376,7 @@ def saveSettings(settings):
                 "settings": load_settings(),
             }
 
-        saved = update_settings(settings)
+        saved = update_settings(settings, strict=True)
 
         runtime_state = None
         if "continuous_listening" in settings and _assistant_ready:
@@ -415,13 +407,11 @@ def getConversationHistory(limit=20):
     try:
         from engine.conversation import list_saved_conversations
 
-        return list_saved_conversations(limit)
-
+        return list_saved_conversations(limit, strict=True)
     except Exception as exc:
-        print(
-            f"Conversation history error: {exc}"
-        )
-        return []
+        print(f"Conversation history error: {exc}")
+        # Empty lists are successful reads. Keep storage failures distinct.
+        return None
 
 
 @eel.expose

@@ -1,1028 +1,420 @@
-$(document).ready(function () {
+// User actions and navigation. A failed or delayed request is never replayed.
+"use strict";
+const oval = byId("Oval");
+const siriWave = byId("SiriWave");
+const chatbox = byId("chatbox");
+const conversationBox = byId("ConversationChatbox");
+const historyList = byId("conversation-history");
 
-    const chatButton =
-        document.getElementById("ChatBtn");
+async function bounded(promise, ms = 15000) {
+  let handle;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      handle = setTimeout(() => reject(new Error("No response")), ms);
+    })]);
+  } finally {
+    clearTimeout(handle);
+  }
+}
 
-    const historyPeek =
-        document.getElementById("HistoryPeek");
+// Decorative listening feedback. No additional microphone capture is needed.
+for (let i = 0; i < 51; i++) {
+  const bar = document.createElement("i");
+  bar.style.height = (12 + 83 * Math.sin(i * Math.PI / 50) ** 2 * (0.65 + 0.35 * Math.cos(i * 0.64))) + "%";
+  bar.style.animationDelay = (-i * 0.09) + "s";
+  byId("siri-container").append(bar);
+}
+function showHome() {
+  siriWave.hidden = true;
+  response.hidden = true;
+  oval.hidden = false;
+  byId("Query").textContent = "JARVIS";
+  byId("Query").removeAttribute("title");
+}
+function showRequest() {
+  if (!response.hidden) {
+    byId("Query").textContent = "JARVIS";
+    byId("Query").removeAttribute("title");
+  }
+  $("#Oval").attr("hidden", true);
+  $("#SiriWave").attr("hidden", false);
+  response.hidden = true;
+  $("#SiriWave .siri-message, #SiriWave #siri-container").show();
+}
+function openConversationViewer(title) {
+  oval.hidden = siriWave.hidden = response.hidden = true;
+  viewer.hidden = false;
+  viewer.classList.add("is-active");
+  oval.classList.add("in-conversation");
+  viewer.setAttribute("aria-hidden", "false");
+  byId("ConversationViewerTitle").textContent = title || "Conversation";
+  byId("TextInput").hidden = true;
+  byId("ConversationTextInput").hidden = false;
+  conversationBox.focus();
+}
+function closeConversationViewer() {
+  viewer.classList.remove("is-active");
+  viewer.setAttribute("aria-hidden", "true");
+  viewer.hidden = true;
+  oval.classList.remove("in-conversation");
+  oval.hidden = false;
+  oval.removeAttribute("hidden");
+  siriWave.hidden = true;
+  byId("ConversationTextInput").hidden = true;
+  byId("TextInput").hidden = false;
+  chatbox.focus();
+}
+window.openConversationViewer = openConversationViewer;
+window.closeConversationViewer = closeConversationViewer;
 
-    let historyPeekTimer = null;
+function back() {
+  if (!viewer.hidden) closeConversationViewer();
+  else if (!response.hidden) {
+    showHome();
+    chatbox.focus();
+  }
+}
+byId("CloseResponse").onclick = byId("ConversationViewerClose").onclick = back;
+byId("HoodResponseCopy").onclick = event => copyText(responseText, event.currentTarget);
+byId("Notice").querySelector("button").onclick = () => notice("");
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.querySelector("[data-close]").onclick = () => dialog.close();
+  dialog.addEventListener("click", event => {
+    if (event.target === dialog && event.clientX < dialog.getBoundingClientRect().left) dialog.close();
+  });
+}
+document.querySelectorAll("[data-draft]").forEach(button => {
+  button.onclick = () => {
+    chatbox.value = button.dataset.draft;
+    syncControls();
+    chatbox.focus();
+  };
+});
 
+let historyRevision = 0;
+let selectedId = null;
+let peekTimer;
+function filterHistory() {
+  const filter = byId("SearchHistory").value.toLocaleLowerCase().trim();
+  let count = 0;
+  for (const row of historyList.children) {
+    row.hidden = !row.textContent.toLocaleLowerCase().includes(filter);
+    if (!row.hidden) count++;
+  }
+  if (historyList.children.length && !state.switching) {
+    byId("HistoryStatus").textContent = count ? "Recent conversations" : "No matching chats";
+  }
+}
+function renderHistory(items) {
+  const fragment = document.createDocumentFragment();
+  for (const item of items) {
+    const row = document.createElement("button");
+    const title = document.createElement("strong");
+    title.textContent = item.title || "Untitled conversation";
+    const meta = document.createElement("small");
+    const count = Number(item.message_count || 0);
+    meta.append(count + (count === 1 ? " message " : " messages "),
+      messageTimestampMarkup(item.updated_at || item.created_at));
+    if (item.conversation_id === selectedId) row.setAttribute("aria-current", "true");
+    row.append(title, meta);
+    row.onclick = () => switchConversation(item);
+    fragment.append(row);
+  }
+  historyList.replaceChildren(fragment);
+  byId("HistoryStatus").textContent = items.length ? "Recent conversations" : "No saved conversations yet.";
+  filterHistory();
+  syncControls();
+}
+async function refreshConversationHistory() {
+  const revision = ++historyRevision;
+  byId("RetryHistory").hidden = true;
+  historyList.replaceChildren();
+  byId("HistoryStatus").textContent = "Loading conversations…";
+  historyList.setAttribute("aria-busy", "true");
+  try {
+    const items = await bounded(eel.getConversationHistory(20)());
+    if (revision !== historyRevision) return;
+    if (!Array.isArray(items)) throw new Error();
+    renderHistory(items);
+  } catch {
+    if (revision !== historyRevision) return;
+    byId("HistoryStatus").textContent = "Couldn’t load history. Check MongoDB and the desktop connection.";
+    byId("RetryHistory").hidden = false;
+  } finally {
+    if (revision === historyRevision) historyList.setAttribute("aria-busy", "false");
+  }
+}
+function openHistorySidebar() {
+  hidePeek();
+  historyDialog.showModal();
+  byId("SearchHistory").value = "";
+  byId("SearchHistory").focus();
+  if (!state.switching) refreshConversationHistory();
+}
+async function switchConversation(item) {
+  if (state.switching || state.sending || state.toggling) return;
+  state.switching = true;
+  historyRevision++;
+  syncControls();
+  const label = item ? "Opening conversation…" : "Starting conversation…";
+  statusText(label, true);
+  byId("HistoryStatus").textContent = label;
+  historyList.setAttribute("aria-busy", "true");
+  try {
+    const result = await bounded(item ? eel.loadConversation(item.conversation_id)() : eel.startNewConversation()());
+    if (!result?.success) throw new Error();
+    selectedId = result.conversation_id;
+    historyDialog.close();
+    conversationBox.value = "";
+    const transcript = byId("ConversationViewerBody");
+    if (item) {
+      openConversationViewer(item.title);
+      transcript.replaceChildren(...result.messages.map(messageNode));
+      transcript.scrollTop = transcript.scrollHeight;
+    } else {
+      transcript.replaceChildren();
+      chatbox.value = "";
+      closeConversationViewer();
+      showHome();
+      announce("New conversation started");
+    }
+  } catch {
+    const problem = "Couldn’t confirm the active conversation. Reopen it from History before continuing.";
+    if (historyDialog.open) {
+      byId("HistoryStatus").textContent = problem;
+      byId("RetryHistory").hidden = false;
+    } else notice(problem);
+  } finally {
+    state.switching = false;
+    historyList.setAttribute("aria-busy", "false");
+    syncControls();
+    statusText(state.continuous ? "Listening" : "Ready", state.continuous);
+  }
+}
+function hidePeek() {
+  clearTimeout(peekTimer);
+  byId("HistoryPeek").hidden = true;
+}
+byId("ChatBtn").onmouseenter = () => {
+  if (!matchMedia("(hover: hover)").matches) return;
+  peekTimer = setTimeout(async () => {
+    const revision = historyRevision;
+    try {
+      const recent = await bounded(eel.getConversationHistory(3)());
+      if (revision !== historyRevision || !byId("ChatBtn").matches(":hover") || historyDialog.open) return;
+      byId("HistoryPeekList").replaceChildren(...recent.slice(0, 3).map(item => {
+        const title = document.createElement("div");
+        title.textContent = item.title || "Untitled conversation";
+        return title;
+      }));
+      byId("HistoryPeek").hidden = !recent.length;
+    } catch {
+      hidePeek();
+    }
+  }, 450);
+};
+byId("ChatBtn").onmouseleave = hidePeek;
+byId("ChatBtn").onclick = openHistorySidebar;
+$("#ConversationViewerHistory").on("click", () => {
+  openHistorySidebar();
+});
+byId("RetryHistory").onclick = refreshConversationHistory;
+byId("SearchHistory").oninput = filterHistory;
+document.querySelectorAll(".new-chat").forEach(button => {
+  button.onclick = () => switchConversation(null);
+});
 
-    function showHistoryPeek() {
-        if (
-            !historyPeek ||
-            document.body.classList.contains(
-                "history-open"
-            )
-        ) {
+const preferences = byId("Preferences");
+const settingsStatus = byId("SettingsSaveStatus");
+let settingsRevision = 0;
+let saving = false;
+let confirmed = {};
+function populate(settings) {
+  confirmed = settings;
+  for (const control of preferences.querySelectorAll("[data-key]")) {
+    const value = settings[control.dataset.key];
+    if (control.type === "checkbox") control.checked = value === true;
+    else {
+      const text = String(value ?? "");
+      if (control.id === "SettingsVoiceSpeed" && text && !Array.from(control.options).some(o => o.value === text)) {
+        control.add(new Option(text + "×", text));
+      }
+      control.value = text;
+    }
+  }
+}
+async function loadSettings() {
+  if (saving) return;
+  const revision = ++settingsRevision;
+  preferences.disabled = true;
+  byId("RetrySettings").hidden = true;
+  settingsStatus.textContent = "Loading preferences…";
+  try {
+    const data = await bounded(eel.getSettings()());
+    if (revision !== settingsRevision) return;
+    if (typeof data?.voice_enabled !== "boolean") throw new Error();
+    populate(data);
+    preferences.disabled = false;
+    settingsStatus.textContent = "Changes save automatically";
+  } catch {
+    if (revision !== settingsRevision) return;
+    settingsStatus.textContent = "Couldn’t read preferences. Check the settings file and reconnect to JARVIS.";
+    byId("RetrySettings").hidden = false;
+  }
+}
+byId("SettingsBtn").onclick = () => {
+  settingsDialog.showModal();
+  loadSettings();
+};
+byId("RetrySettings").onclick = loadSettings;
+preferences.onchange = async event => {
+  const field = event.target;
+  const value = field.type === "checkbox" ? field.checked : field.value;
+  saving = true;
+  preferences.disabled = true;
+  settingsStatus.textContent = "Saving…";
+  try {
+    const result = await bounded(eel.saveSettings({ [field.dataset.key]: value })());
+    if (!result?.success || !result.settings) throw new Error();
+    populate(result.settings);
+    settingsStatus.textContent = "Saved";
+  } catch {
+    populate(confirmed);
+    const problem = "Save unconfirmed. Reload settings to check your preferences.";
+    settingsStatus.textContent = problem;
+    byId("RetrySettings").hidden = false;
+    if (!settingsDialog.open) notice(problem);
+  } finally {
+    saving = false;
+    preferences.disabled = !byId("RetrySettings").hidden;
+    if (settingsDialog.open && !preferences.disabled && document.activeElement === document.body) field.focus();
+  }
+};
+
+async function toggleContinuousListening() {
+    const enable = !state.continuous;
+    if (state.toggling || (enable && (state.sending || state.switching))) return;
+    state.toggling = true;
+    notice("");
+    syncControls();
+    statusText(enable ? "Starting microphone" : "Pausing", true);
+    try {
+        const runtimeResult = await bounded(eel.setContinuousListening(enable)());
+        if (!runtimeResult || !runtimeResult.success) {
+            notice(runtimeResult?.message || "Voice mode is unavailable. Check your microphone.");
             return;
         }
-
-        clearTimeout(historyPeekTimer);
-
-        historyPeek.classList.add(
-            "is-visible"
-        );
-
-        historyPeek.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-    }
-
-
-    function hideHistoryPeekDelayed() {
-        clearTimeout(historyPeekTimer);
-
-        historyPeekTimer = setTimeout(
-            () => {
-                if (
-                    historyPeek &&
-                    !historyPeek.matches(":hover") &&
-                    (!chatButton ||
-                        !chatButton.matches(":hover"))
-                ) {
-                    historyPeek.classList.remove(
-                        "is-visible"
-                    );
-
-                    historyPeek.setAttribute(
-                        "aria-hidden",
-                        "true"
-                    );
-                }
-            },
-            180
-        );
-    }
-
-
-    if (chatButton) {
-        chatButton.addEventListener(
-            "mouseenter",
-            showHistoryPeek
-        );
-
-        chatButton.addEventListener(
-            "mouseleave",
-            hideHistoryPeekDelayed
-        );
-    }
-
-
-    if (historyPeek) {
-        historyPeek.addEventListener(
-            "mouseenter",
-            showHistoryPeek
-        );
-
-        historyPeek.addEventListener(
-            "mouseleave",
-            hideHistoryPeekDelayed
-        );
-    }
-
-    if (historyPeek) {
-        historyPeek.addEventListener(
-            "click",
-            function () {
-                openHistorySidebar();
-            }
-        );
-    }
-
-    function prepareSiriWave() {
-        const conversationViewer =
-            document.getElementById(
-                "ConversationViewer"
-            );
-
-        const inConversation =
-            conversationViewer &&
-            conversationViewer.classList.contains(
-                "is-visible"
-            );
-
-        /*
-         * When continuing an existing conversation,
-         * keep the conversation viewer on screen.
-         * Do not switch to the legacy full-screen SiriWave UI.
-         */
-        if (inConversation) {
-            if (
-                typeof window.showConversationVoiceStatus ===
-                "function"
-            ) {
-                window.showConversationVoiceStatus(
-                    "Listening..."
-                );
-            }
-
-            return;
-        }
-
-        // Normal JARVIS HUD microphone behavior.
-        $("#Oval").attr("hidden", true);
-        $("#SiriWave").attr("hidden", false);
-
-        $("#HoodResponse").attr("hidden", true);
-
-        $("#SiriWave .siri-message").show();
-        $("#SiriWave #siri-container").show();
-    }
-
-
-    function ShowSiriWave() {
-        prepareSiriWave();
-    }
-
-    eel.expose(ShowSiriWave);
-
-
-    /* =========================================================
-       HISTORY SIDEBAR
-       ========================================================= */
-
-    function openHistorySidebar() {
-        const sidebar =
-            document.getElementById("HistorySidebar");
-
-        const backdrop =
-            document.getElementById("HistoryBackdrop");
-
-        if (!sidebar || !backdrop) {
-            return;
-        }
-
-        document.body.classList.add("history-open");
-
-        sidebar.classList.add("is-open");
-        backdrop.classList.add("is-visible");
-
-        sidebar.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-
-        backdrop.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-
-        if (
-            typeof window.refreshConversationHistory ===
-            "function"
-        ) {
-            window.refreshConversationHistory();
-        }
-    }
-
-
-    function closeHistorySidebar() {
-        const sidebar =
-            document.getElementById("HistorySidebar");
-
-        const backdrop =
-            document.getElementById("HistoryBackdrop");
-
-        if (!sidebar || !backdrop) {
-            return;
-        }
-
-        document.body.classList.remove(
-            "history-open"
-        );
-
-        sidebar.classList.remove("is-open");
-        backdrop.classList.remove("is-visible");
-
-        sidebar.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-
-        backdrop.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-    }
-
-
-    function toggleHistorySidebar() {
-        const sidebar =
-            document.getElementById("HistorySidebar");
-
-        if (
-            sidebar &&
-            sidebar.classList.contains("is-open")
-        ) {
-            closeHistorySidebar();
-        } else {
-            openHistorySidebar();
-        }
-    }
-
-
-    window.openHistorySidebar =
-        openHistorySidebar;
-
-    window.closeHistorySidebar =
-        closeHistorySidebar;
-
-
-    $("#ChatBtn").on(
-        "click",
-        function () {
-            toggleHistorySidebar();
-        }
-    );
-
-
-    $("#HistoryCloseBtn").on(
-        "click",
-        function () {
-            closeHistorySidebar();
-        }
-    );
-
-
-    $("#HistoryBackdrop").on(
-        "click",
-        function () {
-            closeHistorySidebar();
-        }
-    );
-
-
-    /* =========================================================
-       CONVERSATION VIEWER
-       ========================================================= */
-
-    function openConversationViewer(title) {
-        const viewer =
-            document.getElementById(
-                "ConversationViewer"
-            );
-
-        const titleElement =
-            document.getElementById(
-                "ConversationViewerTitle"
-            );
-
-        if (!viewer) {
-            return;
-        }
-
-        if (titleElement) {
-            titleElement.textContent =
-                title || "Conversation";
-        }
-
-        const oval =
-            document.getElementById("Oval");
-
-        if (oval) {
-            oval.classList.add(
-                "conversation-mode"
-            );
-        }
-
-        viewer.classList.add(
-            "is-visible"
-        );
-
-        viewer.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-    }
-
-
-    function closeConversationViewer() {
-        const viewer =
-            document.getElementById(
-                "ConversationViewer"
-            );
-
-        if (!viewer) {
-            return;
-        }
-
-        const oval =
-            document.getElementById("Oval");
-
-        if (oval) {
-            oval.classList.remove(
-                "conversation-mode"
-            );
-
-            // ShowHood() hides both the normal HUD and SiriWave while the
-            // transcript viewer is active. Restore the normal HUD when the
-            // viewer closes (including via Escape), or the app can be left
-            // with every main view hidden and appear completely black.
-            oval.hidden = false;
-            oval.removeAttribute("hidden");
-        }
-
-        const siriWave = document.getElementById("SiriWave");
-        if (siriWave) {
-            siriWave.hidden = true;
-            siriWave.setAttribute("hidden", "");
-        }
-
-        viewer.classList.remove(
-            "is-visible"
-        );
-
-        viewer.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-    }
-
-
-    window.openConversationViewer =
-        openConversationViewer;
-
-    window.closeConversationViewer =
-        closeConversationViewer;
-
-
-    $("#ConversationViewerClose").on(
-        "click",
-        function () {
-            closeConversationViewer();
-        }
-    );
-
-    // Keep chat switching available while continuing an existing conversation.
-    // The history sidebar is layered above the viewer and selecting a chat
-    // loads it into the same transcript workspace.
-    $("#ConversationViewerHistory").on(
-        "click",
-        function () {
-            openHistorySidebar();
-        }
-    );
-
-
-    $(document).on(
-        "keydown",
-        function (event) {
-
-            if (event.key !== "Escape") {
-                return;
-            }
-
-            const settings =
-                document.getElementById(
-                    "SettingsPanel"
-                );
-
-            if (
-                settings &&
-                settings.classList.contains(
-                    "is-open"
-                )
-            ) {
-                closeSettingsPanel();
-                return;
-            }
-            const sidebar =
-                document.getElementById(
-                    "HistorySidebar"
-                );
-
-            if (
-                sidebar &&
-                sidebar.classList.contains("is-open")
-            ) {
-                closeHistorySidebar();
-                return;
-            }
-
-            const viewer =
-                document.getElementById(
-                    "ConversationViewer"
-                );
-
-            if (
-                viewer &&
-                viewer.classList.contains("is-visible")
-            ) {
-                closeConversationViewer();
-            }
-        }
-    );
-
-    /* =========================================================
-   SETTINGS
-   ========================================================= */
-
-    const settingsPanel =
-        document.getElementById(
-            "SettingsPanel"
-        );
-
-    const settingsBackdrop =
-        document.getElementById(
-            "SettingsBackdrop"
-        );
-
-
-    async function loadSettings() {
+        setContinuousListeningStatus(runtimeResult.enabled);
         try {
-            const settings =
-                await eel.getSettings()();
-
-            if (!settings) {
-                return;
-            }
-
-            $("#SettingsVoiceEnabled").prop(
-                "checked",
-                settings.voice_enabled !== false
-            );
-
-            $("#SettingsVoiceEn").val(settings.voice_en || "");
-            $("#SettingsVoiceHi").val(settings.voice_hi || "");
-            $("#SettingsVoiceSpeed").val(String(settings.voice_speed || ""));
-            $("#SettingsVisionScreen").prop("checked", settings.vision_screen === true);
-            $("#SettingsVisionCamera").prop("checked", settings.vision_camera === true);
-            $("#SettingsResponseLanguage").val(
-                settings.response_language ||
-                "auto"
-            );
-
-        } catch (error) {
-            console.error(
-                "Settings loading failed:",
-                error
-            );
-        }
-    }
-
-
-    async function saveSettings(extra = {}) {
-        try {
-            const settings = {
-                ...extra,
-                voice_enabled:
-                    $("#SettingsVoiceEnabled")
-                        .prop("checked"),
-
-                response_language:
-                    $("#SettingsResponseLanguage")
-                        .val(),
-
-            };
-
-            const result =
-                await eel.saveSettings(
-                    settings
-                )();
-
-            const status =
-                document.getElementById(
-                    "SettingsSaveStatus"
-                );
-
-            if (
-                result &&
-                result.success
-            ) {
-                if (status) {
-                    status.textContent =
-                        "Settings saved";
-
-                    status.classList.add(
-                        "is-visible"
-                    );
-
-                    setTimeout(() => {
-                        status.classList.remove(
-                            "is-visible"
-                        );
-                    }, 1800);
-                }
-            } else {
-                throw new Error("Settings were not saved.");
-            }
-
-        } catch (error) {
-            await loadSettings();
-            const status = document.getElementById("SettingsSaveStatus");
-            if (status) {
-                status.textContent = "Settings could not be saved. Check your preferences.";
-                status.classList.add("is-visible");
-            }
-            console.error(
-                "Settings save failed:",
-                error
-            );
-        }
-    }
-
-
-    function openSettingsPanel() {
-        if (
-            !settingsPanel ||
-            !settingsBackdrop
-        ) {
-            return;
-        }
-
-        loadSettings();
-
-        settingsPanel.classList.add(
-            "is-open"
-        );
-
-        settingsBackdrop.classList.add(
-            "is-visible"
-        );
-
-        settingsPanel.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-
-        settingsBackdrop.setAttribute(
-            "aria-hidden",
-            "false"
-        );
-
-        document.body.classList.add(
-            "settings-open"
-        );
-    }
-
-
-    function closeSettingsPanel() {
-        if (
-            !settingsPanel ||
-            !settingsBackdrop
-        ) {
-            return;
-        }
-
-        settingsPanel.classList.remove(
-            "is-open"
-        );
-
-        settingsBackdrop.classList.remove(
-            "is-visible"
-        );
-
-        settingsPanel.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-
-        settingsBackdrop.setAttribute(
-            "aria-hidden",
-            "true"
-        );
-
-        document.body.classList.remove(
-            "settings-open"
-        );
-    }
-
-
-    window.openSettingsPanel =
-        openSettingsPanel;
-
-    window.closeSettingsPanel =
-        closeSettingsPanel;
-
-
-    $("#SettingsBtn").on(
-        "click",
-        function () {
-            openSettingsPanel();
-        }
-    );
-
-
-    $("#ConversationSettingsBtn").on(
-        "click",
-        function () {
-            openSettingsPanel();
-        }
-    );
-
-
-    $("#SettingsCloseBtn").on(
-        "click",
-        function () {
-            closeSettingsPanel();
-        }
-    );
-
-
-    $("#SettingsBackdrop").on(
-        "click",
-        function () {
-            closeSettingsPanel();
-        }
-    );
-
-
-    $("#SettingsVoiceEnabled").on(
-        "change",
-        function () {
-            saveSettings();
-        }
-    );
-
-
-    $("#SettingsResponseLanguage").on(
-        "change",
-        function () {
-            saveSettings();
-        }
-    );
-
-
-    const preferences = {
-        SettingsVoiceEn: "voice_en",
-        SettingsVoiceHi: "voice_hi",
-        SettingsVoiceSpeed: "voice_speed",
-        SettingsVisionScreen: "vision_screen",
-        SettingsVisionCamera: "vision_camera",
-    };
-    for (const [id, key] of Object.entries(preferences)) {
-        document.getElementById(id).addEventListener("change", function () {
-            const value = this.type === "checkbox" ? this.checked : this.value;
-            saveSettings({[key]: value});
-        });
-    }
-
-    let continuousListeningTransition = false;
-
-    async function toggleContinuousListening() {
-        if (continuousListeningTransition) {
-            return;
-        }
-
-        const primaryButton = document.getElementById(
-            "ContinuousListeningBtn"
-        );
-        const conversationButton = document.getElementById(
-            "ConversationContinuousListeningBtn"
-        );
-        const buttons = [primaryButton, conversationButton].filter(Boolean);
-        if (!buttons.length) {
-            return;
-        }
-
-        const currentlyActive = buttons.some(
-            (button) => button.getAttribute("aria-pressed") === "true"
-        );
-        const enable = !currentlyActive;
-        continuousListeningTransition = true;
-        buttons.forEach((button) => {
-            button.disabled = true;
-            button.setAttribute("aria-busy", "true");
-        });
-
-        try {
-            // The backend remains the authority: it checks successful
-            // authentication and guarantees a single microphone worker.
-            const runtimeResult = await eel.setContinuousListening(enable)();
-            if (!runtimeResult || !runtimeResult.success) {
-                console.warn(
-                    runtimeResult?.message ||
-                    "JARVIS could not change continuous-listening state."
-                );
-                return;
-            }
-
-            // Persist only after the authenticated runtime transition succeeds.
-            const saved = await eel.saveSettings({
+            const saved = await bounded(eel.saveSettings({
                 continuous_listening: enable
-            })();
-            if (!saved || !saved.success) {
-                if (enable) {
-                    await eel.setContinuousListening(false)();
-                }
-                console.error(
-                    "Continuous-listening state could not be saved."
-                );
-                return;
+            })());
+            if (!saved?.success) throw new Error();
+            if (saved.continuous_listening_state?.success === false) {
+                setContinuousListeningStatus(false);
+                notice(saved.continuous_listening_state.message || "Couldn’t start the microphone.");
             }
-
-            if (typeof window.setContinuousListeningStatus === "function") {
-                window.setContinuousListeningStatus(
-                    enable,
-                    enable ? "Listening" : "Paused"
-                );
+        } catch {
+            // A failed pause must never start recording again.
+            if (enable) {
+                const stopped = await bounded(eel.setContinuousListening(false)());
+                if (!stopped?.success) throw new Error();
+                setContinuousListeningStatus(false);
             }
-        } catch (error) {
-            console.error(
-                "Continuous-listening control failed:",
-                error
-            );
-        } finally {
-            continuousListeningTransition = false;
-            buttons.forEach((button) => {
-                button.disabled = false;
-                button.removeAttribute("aria-busy");
-            });
+            notice("Listening paused. Couldn’t save the preference. Check voice mode after restarting.");
         }
+    } catch {
+        notice("Microphone state unconfirmed. Check JARVIS before continuing.");
+    } finally {
+        state.toggling = false;
+        syncControls();
+        statusText(state.continuous ? "Listening" : "Ready", state.continuous);
     }
+}
+document.querySelectorAll(".voice-mode-btn, #ContinuousListeningPauseBtn").forEach(button => {
+  button.onclick = toggleContinuousListening;
+});
 
-    [
-        "ContinuousListeningBtn",
-        "ConversationContinuousListeningBtn"
-    ].forEach((id) => {
-        const button = document.getElementById(id);
-        if (button) {
-            button.addEventListener("click", toggleContinuousListening);
-        }
-    });
-
-    $("#ContinuousListeningPauseBtn").on(
-        "click",
-        async function () {
-            const result = await eel.saveSettings({
-                continuous_listening: false
-            })();
-
-            if (!result || !result.success) {
-                console.error("Could not pause continuous listening.");
-            }
-        }
-    );
-
-
-    loadSettings();
-
-    /* =========================================================
-       SIRI WAVE
-       ========================================================= */
-
-    eel.init()();
-
-
-    $(".text").textillate({
-        loop: true,
-        sync: true,
-        in: {
-            effect: "bounceIn",
-        },
-        out: {
-            effect: "bounceOut",
-        },
-    });
-
-
-    var siriWave = new SiriWave({
-        container:
-            document.getElementById(
-                "siri-container"
-            ),
-        width: 800,
-        height: 200,
-        style: "ios9",
-        amplitude: 1,
-        speed: 0.3,
-        autostart: true,
-    });
-
-
-    /* =========================================================
-       MICROPHONE
-       ========================================================= */
-
-    $("#MicBtn").click(
-        function () {
-            eel.playAssistantSound();
-
-            prepareSiriWave();
-
-            eel.allCommands()();
-        }
-    );
-
-
-    function doc_keyUp(e) {
-
-        if (
-            e.key === "j" &&
-            e.metaKey
-        ) {
-            eel.playAssistantSound();
-
-            prepareSiriWave();
-
-            eel.allCommands()();
-        }
+async function submitRequest(input, voice) {
+  if (state.sending || state.switching || state.toggling || desktop.hidden || (voice && state.continuous)) return;
+  const message = input.value.trim();
+  if (!voice && !message) return;
+  state.sending = true;
+  notice("");
+  if (!voice) input.value = "";
+  syncControls();
+  statusText(voice ? "Listening" : "Sending", true);
+  if (!state.continuous && viewer.hidden) showRequest();
+  progress(voice ? "Listening…" : "Sending…");
+  input.focus();
+  let problem;
+  try {
+    if (voice) eel.playAssistantSound();
+    const result = await bounded(voice ? eel.allCommands()() : eel.allCommands(message)(), 180000);
+    if (result?.success === false) problem = result.message || "JARVIS couldn’t accept the request.";
+    else if (result?.queued) announce("Request queued");
+  } catch {
+    problem = "No confirmation from JARVIS. Check the result before sending again.";
+  } finally {
+    state.sending = false;
+    if (problem) {
+      if (!voice && !input.value) input.value = message;
+      notice(problem);
     }
+    if (!state.continuous) ShowHood();
+    syncControls();
+  }
+}
+for (const form of document.querySelectorAll(".composer")) {
+  const input = form.querySelector("input");
+  input.oninput = syncControls;
+  form.onsubmit = event => {
+    event.preventDefault();
+    submitRequest(input, false);
+  };
+  form.querySelector(".microphone").onclick = () => submitRequest(input, true);
+}
+document.addEventListener("keydown", event => {
+  if (event.repeat || event.isComposing || desktop.hidden || document.querySelector("dialog[open]")) return;
+  if (event.key === "Escape") {
+    if (!byId("Notice").hidden) notice("");
+    else if (!byId("HistoryPeek").hidden) hidePeek();
+    else back();
+  } else if ((event.altKey || event.metaKey) && event.key.toLowerCase() === "j") {
+    event.preventDefault();
+    submitRequest(viewer.hidden ? chatbox : conversationBox, true);
+  }
+});
 
-    document.addEventListener(
-        "keyup",
-        doc_keyUp,
-        false
-    );
-
-
-    /* =========================================================
-       TEXT INPUT
-       ========================================================= */
-
-    function PlayAssistant(message) {
-
-        if (message != "") {
-
-            prepareSiriWave();
-
-            eel.allCommands(message);
-
-            $("#chatbox").val("");
-
-            $("#MicBtn").attr(
-                "hidden",
-                false
-            );
-
-            $("#SendBtn").attr(
-                "hidden",
-                true
-            );
-        }
+function disconnected() {
+  settingsDialog.close();
+  historyDialog.close();
+  hideFaceAuth();
+  desktop.hidden = true;
+  byId("Start").hidden = false;
+  byId("TryAgain").hidden = true;
+  byId("Reconnect").hidden = false;
+  byId("WishMessage").textContent = "Connection lost. Check that the desktop app is running, then reconnect.";
+}
+byId("Reconnect").onclick = () => location.reload();
+byId("TryAgain").onclick = async () => {
+  hideTryAgain();
+  try {
+    await bounded(eel.retryVoiceAuth()(), 90000);
+  } catch {
+    disconnected();
+  }
+};
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    // Eel creates the socket in its own DOMContentLoaded listener.
+    window.eel?._websocket?.addEventListener("close", disconnected);
+    await bounded(eel.init()(), 180000);
+    if (desktop.hidden && byId("TryAgain").hidden) {
+      hideFaceAuth();
+      byId("Reconnect").hidden = false;
     }
-
-
-    function ShowHideButton(message) {
-
-        if (message.length == 0) {
-
-            $("#MicBtn").attr(
-                "hidden",
-                false
-            );
-
-            $("#SendBtn").attr(
-                "hidden",
-                true
-            );
-
-        } else {
-
-            $("#MicBtn").attr(
-                "hidden",
-                true
-            );
-
-            $("#SendBtn").attr(
-                "hidden",
-                false
-            );
-        }
-    }
-
-
-    $("#chatbox").keyup(
-        function () {
-            let message =
-                $("#chatbox").val();
-
-            ShowHideButton(message);
-        }
-    );
-
-
-    $("#SendBtn").click(
-        function () {
-            let message =
-                $("#chatbox").val();
-
-            PlayAssistant(message);
-        }
-    );
-
-
-    $("#chatbox").keypress(
-        function (e) {
-
-            let key = e.which;
-
-            if (key == 13) {
-
-                let message =
-                    $("#chatbox").val();
-
-                PlayAssistant(message);
-            }
-        }
-    );
-
-    /* =========================================================
-       CONVERSATION INPUT
-       ========================================================= */
-
-    function updateConversationInputButtons() {
-        const message =
-            $("#ConversationChatbox")
-                .val()
-                .trim();
-
-        if (message.length === 0) {
-            $("#ConversationMicBtn").attr(
-                "hidden",
-                false
-            );
-
-            $("#ConversationSendBtn").attr(
-                "hidden",
-                true
-            );
-        } else {
-            $("#ConversationMicBtn").attr(
-                "hidden",
-                true
-            );
-
-            $("#ConversationSendBtn").attr(
-                "hidden",
-                false
-            );
-        }
-    }
-
-
-    function sendConversationMessage() {
-        const chatBox =
-            $("#ConversationChatbox");
-
-        const message =
-            chatBox.val().trim();
-
-        if (!message) {
-            updateConversationInputButtons();
-            return;
-        }
-
-        // Send the message to JARVIS.
-        eel.allCommands(message);
-
-        // Clear the input.
-        chatBox.val("");
-
-        // Return to microphone state.
-        updateConversationInputButtons();
-
-        // Keep focus in the conversation input.
-        chatBox.trigger("focus");
-    }
-
-
-    $("#ConversationChatbox").on(
-        "input",
-        function () {
-            updateConversationInputButtons();
-        }
-    );
-
-
-    $("#ConversationSendBtn").on(
-        "click",
-        function () {
-            sendConversationMessage();
-        }
-    );
-
-
-    $("#ConversationChatbox").on(
-        "keypress",
-        function (event) {
-
-            if (event.which !== 13) {
-                return;
-            }
-
-            event.preventDefault();
-
-            sendConversationMessage();
-        }
-    );
-
-
-    $("#ConversationMicBtn").on(
-        "click",
-        function () {
-            eel.playAssistantSound();
-
-            prepareSiriWave();
-
-            eel.allCommands()();
-        }
-    );
-
-
-    // Ensure the correct button is visible on startup.
-    updateConversationInputButtons();
+  } catch {
+    disconnected();
+  }
 });

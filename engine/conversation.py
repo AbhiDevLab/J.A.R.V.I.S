@@ -310,6 +310,8 @@ def load_conversation(
 
 def list_saved_conversations(
     limit: int = 20,
+    *,
+    strict: bool = False,
 ):
     """Return recent persisted conversations."""
     try:
@@ -317,9 +319,11 @@ def list_saved_conversations(
             get_recent_conversations,
         )
 
-        return get_recent_conversations(limit)
+        return get_recent_conversations(limit, strict=strict)
 
     except Exception as exc:
+        if strict:
+            raise
         print(
             f"Conversation history unavailable: {exc}"
         )

@@ -303,6 +303,8 @@ def get_chat_turns(
 
 def get_recent_conversations(
     limit: int = 20,
+    *,
+    strict: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Return recent conversations grouped by conversation_id.
@@ -318,6 +320,8 @@ def get_recent_conversations(
     """
 
     if not _MONGO_AVAILABLE or _collection is None:
+        if strict:
+            raise RuntimeError("Conversation storage is offline")
         return []
 
     try:
@@ -383,6 +387,8 @@ def get_recent_conversations(
         )
 
     except Exception as exc:
+        if strict:
+            raise
         print(
             f"MongoDB conversation listing error: {exc}"
         )

@@ -10,9 +10,9 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 > **Active development branch:** `test-jarvis`  
 > **Development status · 28 December 2026**
 >
-> Phase 9 voice and vision features are implemented on `test-jarvis`. Live device and model checks remain open.
+> Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 provider configuration is still planned.
 >
-> [Phase 9 progress](#phase-9-progress) · [Full roadmap](JARVIS_ROADMAP.md) · [Windows checks](docs/phase-9-windows.md) · [Test results](#test-results)
+> [Phase 11 interface](docs/phase-11-ui.md) · [Phase 9 progress](#phase-9-progress) · [Full roadmap](JARVIS_ROADMAP.md) · [Windows checks](docs/phase-9-windows.md) · [Test results](#test-results)
 
 ---
 
@@ -525,25 +525,18 @@ This separates **JARVIS behavior/personality** from the underlying model provide
 
 # 🎨 13. Cinematic HUD
 
-The Eel frontend provides a native-like desktop experience.
+![JARVIS desktop home with the animated orb, command shortcuts and voice controls](docs/phase-11-hud.jpg)
 
-Current UI functionality includes:
+The desktop interface runs locally through Eel. The preview uses simulated events in Chromium.
 
-- Animated startup/loading interface.
-- Face-authentication presentation.
-- Webcam authentication feedback.
-- SiriWave voice visualization.
-- Cinematic HUD/orbiting visual design.
-- Listening/recognizing/thinking status transitions.
-- Main conversation display.
-- Markdown-aware assistant responses.
-- Response copy controls.
-- Conversation/history viewer with per-message date/time to the second, rendered in local time with the stored UTC timestamp available on hover.
-- Settings panel.
-- Voice response controls.
-- Responsive rendering for long filesystem results.
+- Sign in with the existing authentication flow and follow the camera and voice feedback.
+- Type a request, press **Alt+J** to speak once or use the purple waveform for continuous listening.
+- Select a sample request to fill the message box. Review it and press **Enter** to send.
+- Read and copy answers after speech finishes. Long reports and code blocks scroll within the response.
+- Search recent conversation titles, switch chats and continue a saved conversation. Use **Esc** to return.
+- Adjust speech and visual permissions in Settings. The interface reports save failures and offers a reload.
 
-The frontend is intentionally kept separate from the Python engine so presentation can evolve without rewriting the core automation architecture.
+The orb pauses when hidden or covered by a panel and respects reduced motion. The interface loads its scripts locally. See the [Phase 11 controls and Windows walkthrough](docs/phase-11-ui.md).
 
 ---
 
@@ -835,7 +828,9 @@ When `run.py` is used, the application manages the main JARVIS process and hotwo
 
 ### Test results
 
-Run `python -m pytest -q` from the repository root. These results refer to [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) on `test-jarvis`.
+The Phase 11 development run passed **393 tests** with 6 warnings in the tracked checkout. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
+
+Run `python -m pytest -q` from the repository root. The earlier Phase 9 results below refer to [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) on `test-jarvis`.
 
 | Environment | Result | Scope |
 | --- | --- | --- |
@@ -889,7 +884,7 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 | 8 | Intelligence and context | 🟡 Live validation and the final checkpoint remain open |
 | 9 | Advanced voice and vision | 🟡 Implemented and regression-tested. Live hardware and vision-model checks remain open |
 | 10 | AI provider and model configuration | Planned |
-| 11 | UI and experience polish | Planned |
+| 11 | UI and experience polish | 🟡 [Implementation complete](docs/phase-11-ui.md). Live Windows walkthrough deferred |
 | 12 | Production and release | Planned |
 
 ### Phase 9 progress

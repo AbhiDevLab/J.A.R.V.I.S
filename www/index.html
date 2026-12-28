@@ -1,999 +1,181 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Jarvis</title>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>J.A.R.V.I.S</title>
+  <link rel="icon" href="assets/images/jarvis_icon.ico">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="/eel.js"></script>
+  <script defer src="assets/vendor/jquery.slim.min.js"></script>
+  <script defer src="assets/vendor/marked.min.js"></script>
+  <script defer src="assets/vendor/purify.min.js"></script>
+  <script defer src="script.js"></script>
+  <script defer src="controller.js"></script>
+  <script defer src="main.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="reactor" viewBox="0 0 48 48">
+      <g stroke="currentColor" fill="none" stroke-width="2">
+        <circle cx="24" cy="24" r="21" stroke-width="3" stroke-dasharray="36 8" transform="rotate(-20 24 24)"/>
+        <circle cx="24" cy="24" r="16" opacity=".52"/>
+        <path d="M11 17h26L24 39Z"/><path d="M18 21h12l-6 10Z" fill="currentColor"/>
+      </g>
+    </symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.7 2.6 2.1 1.2 2.5-.7 2 3.5-1.9 1.9v3l1.9 1.9-2 3.5-2.5-.7-2.1 1.2L14 22h-4l-.7-2.6-2.1-1.2-2.5.7-2-3.5 1.9-1.9v-3L2.7 8.6l2-3.5 2.5.7 2.1-1.2Z"/></symbol>
+    <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 1 0 14 0M12 18v4"/></symbol>
+    <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="activity" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8"/></symbol>
+    <symbol id="files" viewBox="0 0 24 24"><path d="M10 19H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v2"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4l7-7M4 12l7 7"/></symbol>
+  </svg>
 
-    <link
-      rel="shortcut icon"
-      href="assets/images/jarvis_icon.ico"
-      type="image/x-icon"
-    />
+  <main>
+    <section id="Start" aria-label="Authentication">
+      <svg class="boot-mark"><use href="#reactor"/></svg>
+      <h1>J.A.R.V.I.S</h1>
+      <div id="FaceAuth" hidden>
+        <img id="WebcamImage" alt="Camera preview for sign-in" hidden>
+        <div id="WebcamStatus">Starting camera…</div>
+      </div>
+      <p id="WishMessage" role="status">Connecting to JARVIS…</p>
+      <button class="primary" id="TryAgain" hidden>Try voice sign-in again</button>
+      <button class="primary" id="Reconnect" hidden>Reconnect</button>
+      <noscript>Enable JavaScript to connect to the desktop assistant.</noscript>
+    </section>
 
-    <!-- Bootsrap -->
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-      integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC"
-      crossorigin="anonymous"
-    />
+    <div id="Desktop" hidden>
+      <header class="bar">
+        <div class="brand"><svg><use href="#reactor"/></svg><h1>J.A.R.V.I.S</h1></div>
+        <div id="SystemStatus" role="status">Ready</div>
+        <nav aria-label="Workspace">
+          <button id="ChatBtn" aria-label="Open chat history" title="Chat history" aria-haspopup="dialog"><svg><use href="#history"/></svg><span>History</span></button>
+          <div id="HistoryPeek" aria-hidden="true" hidden><strong>Recent chats</strong><div id="HistoryPeekList"></div></div>
+          <button id="SettingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg><use href="#settings"/></svg></button>
+        </nav>
+      </header>
 
-    <!-- Bootstrap Icons -->
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-    />
-
-    <!-- Particle js -->
-    <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/modernizr/2.8.3/modernizr.min.js"
-      type="text/javascript"
-    ></script>
-
-    <!-- Texllate  -->
-    <link rel="stylesheet" href="assets/vendore/texllate/animate.css" />
-
-    <link rel="stylesheet" href="style.css" />
-  </head>
-
-  <body>
-    <div class="container">
-      <section id="Start">
-        <div class="row">
-          <div class="col-lg-12">
-            <div
-              class="d-flex justify-content-center align-items-center"
-              style="height: 80vh"
-            >
-              <div>
-                <div id="Loader" class="svg-frame mb-4">
-                  <!--base-->
-                  <svg style="--i: 0">
-                    <g id="big-outter">
-                      <g id="squares">
-                        <path
-                          id="Ellipse 25"
-                          d="M383.931 285.267C374.922 309.242 360.656 330.88 342.188 348.583C323.72 366.285 301.522 379.599 277.234 387.541L277 386.821C301.181 378.915 323.28 365.659 341.667 348.035C360.053 330.411 374.255 308.869 383.225 285L383.931 285.267Z"
-                          stroke="#00AAFF"
-                          stroke-width="6"
-                          stroke-linecap="square"
-                          stroke-dasharray="1 15"
-                        />
-                      </g>
-                      <g id="bottom-dots">
-                        <path
-                          id="Ellipse 22"
-                          d="M368.63 350.215C350.6 370.742 328.367 387.15 303.437 398.328C278.508 409.505 251.466 415.189 224.146 414.995C196.827 414.801 169.868 408.733 145.1 397.202C120.332 385.672 98.3341 368.949 80.5984 348.168"
-                          stroke="#00AAFF"
-                          stroke-width="2"
-                          stroke-linecap="square"
-                          stroke-dasharray="1 15"
-                        />
-                        <path
-                          id="Ellipse 21"
-                          d="M345.779 148.085C360.806 171.738 368.526 199.298 367.972 227.315C367.419 255.333 358.616 282.566 342.666 305.607L342.147 305.248C358.027 282.309 366.79 255.197 367.341 227.303C367.893 199.409 360.207 171.972 345.246 148.423L345.779 148.085Z"
-                          stroke="#00AAFF"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-dasharray="0.5 15"
-                        />
-                      </g>
-                      <g id="top-dots">
-                        <path
-                          id="Ellipse 20"
-                          d="M92.4362 117.897C75.3686 139.201 63.6658 164.291 58.3117 191.059C52.9576 217.826 54.1089 245.488 61.6686 271.718L62.394 271.509C54.8677 245.395 53.7216 217.856 59.0519 191.207C64.3823 164.558 76.0333 139.578 93.0253 118.369L92.4362 117.897Z"
-                          stroke="#00AAFF"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          stroke-dasharray="0.5 15"
-                        />
-                        <path
-                          id="Ellipse 23"
-                          d="M251.126 44.8182C226.015 41.2368 200.432 42.9587 176.027 49.8728"
-                          stroke="#00AAFF"
-                          stroke-width="2"
-                          stroke-linecap="square"
-                          stroke-dasharray="0.5 15"
-                        />
-                        <path
-                          id="Ellipse 24"
-                          d="M300.89 118.301C274.736 99.5021 242.549 91.1476 210.597 94.8638"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          stroke-linecap="square"
-                          stroke-dasharray="0.5 15"
-                        />
-                      </g>
-                      <g id="Ellipse 12">
-                        <mask id="path-20-inside-6_115_2" fill="white">
-                          <path
-                            d="M225.5 22C240.73 22 255.911 23.7181 270.755 27.1217L269.171 34.0299C254.846 30.7455 240.197 29.0875 225.5 29.0875L225.5 22Z"
-                          />
-                        </mask>
-                        <path
-                          d="M225.5 22C240.73 22 255.911 23.7181 270.755 27.1217L269.171 34.0299C254.846 30.7455 240.197 29.0875 225.5 29.0875L225.5 22Z"
-                          stroke="#00AAFF"
-                          stroke-width="8"
-                          mask="url(#path-20-inside-6_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 11">
-                        <mask id="path-21-inside-7_115_2" fill="white">
-                          <path
-                            d="M76.2195 83.2711C89.0537 69.7053 103.677 57.9521 119.686 48.3363L125.449 57.9312C110.312 67.0233 96.4854 78.1363 84.3502 90.9633L76.2195 83.2711Z"
-                          />
-                        </mask>
-                        <path
-                          d="M76.2195 83.2711C89.0537 69.7053 103.677 57.9521 119.686 48.3363L125.449 57.9312C110.312 67.0233 96.4854 78.1363 84.3502 90.9633L76.2195 83.2711Z"
-                          fill="#00AAFF"
-                          stroke="#00AAFF"
-                          stroke-width="8"
-                          mask="url(#path-21-inside-7_115_2)"
-                        />
-                      </g>
-                    </g>
-                    <circle
-                      id="base"
-                      cx="228.5"
-                      cy="224.5"
-                      r="202"
-                      stroke="#00AAFF"
-                    />
-                    <mask id="path-2-inside-1_115_2" fill="white">
-                      <path
-                        d="M165.046 416.801C208.726 431.214 256.011 430.328 299.119 414.287C342.228 398.247 378.591 368.008 402.224 328.548C425.858 289.088 435.354 242.758 429.149 197.183C422.944 151.607 401.408 109.502 368.086 77.7961L363.102 83.0341C395.235 113.608 416.001 154.21 421.985 198.158C427.968 242.106 418.811 286.782 396.022 324.833C373.232 362.884 338.167 392.043 296.598 407.511C255.028 422.979 209.432 423.834 167.312 409.935L165.046 416.801Z"
-                      />
-                    </mask>
-                    <path
-                      d="M165.046 416.801C208.726 431.214 256.011 430.328 299.119 414.287C342.228 398.247 378.591 368.008 402.224 328.548C425.858 289.088 435.354 242.758 429.149 197.183C422.944 151.607 401.408 109.502 368.086 77.7961L363.102 83.0341C395.235 113.608 416.001 154.21 421.985 198.158C427.968 242.106 418.811 286.782 396.022 324.833C373.232 362.884 338.167 392.043 296.598 407.511C255.028 422.979 209.432 423.834 167.312 409.935L165.046 416.801Z"
-                      stroke="#00AAFF"
-                      stroke-width="8"
-                      mask="url(#path-2-inside-1_115_2)"
-                    />
-                  </svg>
-
-                  <!--big centro-->
-                  <svg style="--i: 1">
-                    <g id="big-centro">
-                      <circle
-                        id="Ellipse 19"
-                        cx="227.5"
-                        cy="224.5"
-                        r="158"
-                        stroke="#00AAFF"
-                      />
-                      <g id="Ellipse 29">
-                        <mask id="path-23-inside-8_115_2" fill="white">
-                          <path
-                            d="M70.3243 192.208C68.873 199.183 67.8935 206.247 67.3925 213.352L70.5546 213.575C71.0456 206.612 72.0055 199.689 73.4278 192.854L70.3243 192.208Z"
-                          />
-                        </mask>
-                        <path
-                          d="M70.3243 192.208C68.873 199.183 67.8935 206.247 67.3925 213.352L70.5546 213.575C71.0456 206.612 72.0055 199.689 73.4278 192.854L70.3243 192.208Z"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-23-inside-8_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 48">
-                        <mask id="path-24-inside-9_115_2" fill="white">
-                          <path
-                            d="M109.166 116.849C104.328 122.078 99.8478 127.626 95.756 133.457L98.3509 135.278C102.361 129.564 106.751 124.126 111.493 119.002L109.166 116.849Z"
-                          />
-                        </mask>
-                        <path
-                          d="M109.166 116.849C104.328 122.078 99.8478 127.626 95.756 133.457L98.3509 135.278C102.361 129.564 106.751 124.126 111.493 119.002L109.166 116.849Z"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-24-inside-9_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 49">
-                        <mask id="path-25-inside-10_115_2" fill="white">
-                          <path
-                            d="M156.914 81.6077C150.492 84.6902 144.285 88.2021 138.335 92.1196L140.079 94.7672C145.909 90.9281 151.992 87.4864 158.286 84.4655L156.914 81.6077Z"
-                          />
-                        </mask>
-                        <path
-                          d="M156.914 81.6077C150.492 84.6902 144.285 88.2021 138.335 92.1196L140.079 94.7672C145.909 90.9281 151.992 87.4864 158.286 84.4655L156.914 81.6077Z"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-25-inside-10_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 30">
-                        <mask id="path-26-inside-11_115_2" fill="white">
-                          <path
-                            d="M80.0639 287.513C88.7706 307.608 101.547 325.681 117.588 340.592L119.747 338.27C104.026 323.658 91.5052 305.946 82.9726 286.252L80.0639 287.513Z"
-                          />
-                        </mask>
-                        <path
-                          d="M80.0639 287.513C88.7706 307.608 101.547 325.681 117.588 340.592L119.747 338.27C104.026 323.658 91.5052 305.946 82.9726 286.252L80.0639 287.513Z"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-26-inside-11_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 38">
-                        <mask id="path-27-inside-12_115_2" fill="white">
-                          <path
-                            d="M284.312 76.5318C260.377 67.3417 234.569 64.0954 209.103 67.0713L210.125 75.8204C234.176 73.0099 258.55 76.0758 281.155 84.7552L284.312 76.5318Z"
-                          />
-                        </mask>
-                        <path
-                          d="M284.312 76.5318C260.377 67.3417 234.569 64.0954 209.103 67.0713L210.125 75.8204C234.176 73.0099 258.55 76.0758 281.155 84.7552L284.312 76.5318Z"
-                          fill="#00AAFF"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-27-inside-12_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 46">
-                        <mask id="path-28-inside-13_115_2" fill="white">
-                          <path
-                            d="M376.684 278.04C385.344 253.908 388.021 228.035 384.485 202.64L375.761 203.855C379.1 227.838 376.572 252.273 368.393 275.064L376.684 278.04Z"
-                          />
-                        </mask>
-                        <path
-                          d="M376.684 278.04C385.344 253.908 388.021 228.035 384.485 202.64L375.761 203.855C379.1 227.838 376.572 252.273 368.393 275.064L376.684 278.04Z"
-                          fill="#00AAFF"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-28-inside-13_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 47">
-                        <mask id="path-29-inside-14_115_2" fill="white">
-                          <path
-                            d="M90.923 321.469C106.609 343.562 127.42 361.52 151.572 373.802L159.476 358.26C137.838 347.256 119.194 331.168 105.141 311.375L90.923 321.469Z"
-                          />
-                        </mask>
-                        <path
-                          d="M90.923 321.469C106.609 343.562 127.42 361.52 151.572 373.802L159.476 358.26C137.838 347.256 119.194 331.168 105.141 311.375L90.923 321.469Z"
-                          fill="#00AAFF"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-29-inside-14_115_2)"
-                        />
-                      </g>
-                      <circle
-                        id="Ellipse 44"
-                        cx="227.5"
-                        cy="224.5"
-                        r="150"
-                        stroke="#00AAFF"
-                      />
-                    </g>
-                  </svg>
-
-                  <!--solo lines-->
-                  <svg style="--i: 2">
-                    <g id="solo-lines">
-                      <g id="left-line">
-                        <mask id="path-18-inside-4_115_2" fill="white">
-                          <path
-                            d="M109.714 84.729C87.8988 102.801 70.6164 125.728 59.2501 151.677C47.8838 177.625 42.7493 205.874 44.2574 234.162C45.7655 262.451 53.8744 289.994 67.9352 314.586C81.9959 339.179 101.618 360.139 125.231 375.789L126.101 374.477C102.693 358.963 83.2407 338.185 69.3019 313.805C55.3631 289.426 47.3245 262.122 45.8294 234.079C44.3344 206.036 49.4244 178.032 60.6921 152.308C71.9598 126.585 89.0923 103.856 110.719 85.9413L109.714 84.729Z"
-                          />
-                        </mask>
-                        <path
-                          d="M109.714 84.729C87.8988 102.801 70.6164 125.728 59.2501 151.677C47.8838 177.625 42.7493 205.874 44.2574 234.162C45.7655 262.451 53.8744 289.994 67.9352 314.586C81.9959 339.179 101.618 360.139 125.231 375.789L126.101 374.477C102.693 358.963 83.2407 338.185 69.3019 313.805C55.3631 289.426 47.3245 262.122 45.8294 234.079C44.3344 206.036 49.4244 178.032 60.6921 152.308C71.9598 126.585 89.0923 103.856 110.719 85.9413L109.714 84.729Z"
-                          stroke="#00AAFF"
-                          stroke-width="2"
-                          mask="url(#path-18-inside-4_115_2)"
-                        />
-                      </g>
-                      <g id="right-line">
-                        <mask id="path-19-inside-5_115_2" fill="white">
-                          <path
-                            d="M293.127 56.0696C319.474 66.6482 342.971 83.2599 361.731 104.57C380.491 125.88 393.99 151.293 401.144 178.768C408.298 206.243 408.906 235.013 402.92 262.766C396.935 290.518 384.522 316.48 366.68 338.564L365.455 337.574C383.143 315.682 395.448 289.946 401.381 262.434C407.315 234.922 406.712 206.401 399.621 179.165C392.529 151.928 379.147 126.735 360.55 105.61C341.952 84.485 318.659 68.0173 292.541 57.5306L293.127 56.0696Z"
-                          />
-                        </mask>
-                        <path
-                          d="M293.127 56.0696C319.474 66.6482 342.971 83.2599 361.731 104.57C380.491 125.88 393.99 151.293 401.144 178.768C408.298 206.243 408.906 235.013 402.92 262.766C396.935 290.518 384.522 316.48 366.68 338.564L365.455 337.574C383.143 315.682 395.448 289.946 401.381 262.434C407.315 234.922 406.712 206.401 399.621 179.165C392.529 151.928 379.147 126.735 360.55 105.61C341.952 84.485 318.659 68.0173 292.541 57.5306L293.127 56.0696Z"
-                          stroke="#00AAFF"
-                          stroke-width="2"
-                          mask="url(#path-19-inside-5_115_2)"
-                        />
-                      </g>
-                    </g>
-                  </svg>
-
-                  <!--outter center-->
-                  <svg style="--i: 3">
-                    <g id="outter-center">
-                      <g id="Ellipse 33">
-                        <mask id="path-13-inside-2_115_2" fill="white">
-                          <path
-                            d="M189.514 348.899C211.061 355.133 233.858 355.662 255.672 350.436L255.068 347.917C233.691 353.039 211.35 352.52 190.233 346.411L189.514 348.899Z"
-                          />
-                        </mask>
-                        <path
-                          d="M189.514 348.899C211.061 355.133 233.858 355.662 255.672 350.436L255.068 347.917C233.691 353.039 211.35 352.52 190.233 346.411L189.514 348.899Z"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-13-inside-2_115_2)"
-                        />
-                      </g>
-                      <g id="Ellipse 34">
-                        <mask id="path-14-inside-3_115_2" fill="white">
-                          <path
-                            d="M356.914 241.429C359.846 218.667 356.816 195.533 348.12 174.294L341.756 176.899C350.001 197.036 352.874 218.969 350.094 240.551L356.914 241.429Z"
-                          />
-                        </mask>
-                        <path
-                          d="M356.914 241.429C359.846 218.667 356.816 195.533 348.12 174.294L341.756 176.899C350.001 197.036 352.874 218.969 350.094 240.551L356.914 241.429Z"
-                          fill="#00AAFF"
-                          stroke="#00AAFF"
-                          stroke-width="4"
-                          mask="url(#path-14-inside-3_115_2)"
-                        />
-                      </g>
-                      <path
-                        id="Subtract"
-                        d="M189.25 109.57L189.432 109.657L189.624 109.592C210.524 102.521 232.956 101.284 254.506 106.014C276.057 110.744 295.909 121.262 311.926 136.436L312.071 136.573H312.27H322.893C344.364 159.613 357.5 190.522 357.5 224.5C357.5 295.745 299.745 353.5 228.5 353.5C157.255 353.5 99.5 295.745 99.5 224.5C99.5 170.522 132.653 124.286 179.708 105.046L189.25 109.57Z"
-                        stroke="#00AAFF"
-                      />
-                    </g>
-                  </svg>
-
-                  <!--center lines-->
-                  <svg style="--i: 4">
-                    <g id="center-lines">
-                      <circle
-                        id="Ellipse 36"
-                        cx="225.5"
-                        cy="224.5"
-                        r="93"
-                        stroke="#00AAFF"
-                      />
-                      <path
-                        id="Ellipse 45"
-                        d="M152.445 160.624C135.723 180.1 127.383 205.455 129.26 231.112C131.136 256.768 143.075 280.625 162.451 297.433C181.826 314.242 207.05 322.625 232.575 320.739C258.099 318.853 281.833 306.852 298.555 287.376C315.277 267.9 323.617 242.545 321.74 216.888C319.864 191.232 307.925 167.375 288.549 150.567C269.174 133.758 243.95 125.375 218.425 127.261C192.901 129.147 169.167 141.148 152.445 160.624L152.445 160.624Z"
-                        stroke="#00AAFF"
-                        stroke-width="8"
-                        stroke-dasharray="1 20"
-                      />
-                    </g>
-                  </svg>
-
-                  <!--center-->
-                  <svg style="--i: 5">
-                    <g id="center">
-                      <path
-                        id="center_2"
-                        d="M173.051 160.818C183.357 152.33 195.57 146.47 208.64 143.741L209.406 147.646L209.598 148.626L210.579 148.435C213.252 147.913 215.974 147.53 218.739 147.291C202.333 148.709 187.389 155.238 175.508 165.278L176.271 164.633L175.626 163.869L173.051 160.818ZM268.968 159.114L271.131 155.768C282.255 163.153 291.42 173.128 297.84 184.836L294.328 186.706L293.445 187.177L293.916 188.06C298.136 195.966 301.026 204.69 302.286 213.934C297.387 178 267.858 149.902 231.266 147.211C244.593 148.191 256.981 152.541 267.584 159.411L268.424 159.955L268.968 159.114ZM300.731 247.009L304.553 248.1C300.733 260.894 293.865 272.57 284.539 282.125L281.715 279.301L281.008 278.594L280.301 279.301C292.512 267.089 300.668 250.821 302.572 232.692C302.101 237.178 301.247 241.55 300.044 245.774L299.77 246.735L300.731 247.009ZM225.346 303.006L225.389 307C212.037 306.982 198.888 303.723 187.073 297.504L188.969 294.006L189.445 293.128L188.567 292.651C186.556 291.559 184.599 290.38 182.7 289.12C194.964 297.259 209.678 302 225.5 302C225.779 302 226.057 301.998 226.335 301.996L225.335 302.006L225.346 303.006ZM149.854 245.575L146.04 246.69C142.449 233.83 142.033 220.29 144.827 207.234L148.705 208.113L149.682 208.335L149.902 207.358C152.935 193.924 159.459 181.81 168.471 172.022C155.761 185.826 148 204.257 148 224.5C148 242.991 154.476 259.969 165.283 273.291C158.889 265.41 154.012 256.249 151.095 246.254L150.814 245.294L149.854 245.575Z"
-                        fill="#00AAFF"
-                        stroke="#00AAFF"
-                        stroke-width="2"
-                      />
-                      <circle
-                        id="dot"
-                        cx="225.5"
-                        cy="224.5"
-                        r="14"
-                        stroke="#00AAFF"
-                      />
-                    </g>
-                  </svg>
-                </div>
-                <div id="FaceAuth" class="mb-4" hidden>
-                  <!-- Face Authentication Animation -->
-                  <lottie-player
-                    src="https://assets2.lottiefiles.com/temp/lf20_XcJCfR.json"
-                    background="transparent"
-                    speed="1"
-                    style="width: 300px; height: 300px"
-                    loop
-                    autoplay
-                  >
-                  </lottie-player>
-
-                  <!-- Real-Time Webcam Preview -->
-                  <div id="WebcamPreview">
-                    <div id="WebcamContainer">
-                      <img id="WebcamImage" alt="Live Webcam Feed" />
-
-                      <div id="WebcamStatus">Initializing Camera...</div>
-                    </div>
-                  </div>
-                </div>
-                <div id="FaceAuthSuccess" class="mb-4" hidden>
-                  <lottie-player
-                    src="https://assets1.lottiefiles.com/packages/lf20_lk80fpsm.json"
-                    background="transparent"
-                    speed="1"
-                    style="width: 300px; height: 300px"
-                    loop
-                    autoplay
-                  ></lottie-player>
-                </div>
-                <div id="HelloGreet" class="mb-4" hidden>
-                  <lottie-player
-                    src="https://lottie.host/f60d18d4-5199-412c-b687-e5e63ae38f75/CoqjMcJIx0.json"
-                    background="transparent"
-                    speed="1"
-                    style="width: 300px; height: 300px"
-                    loop
-                    autoplay
-                  ></lottie-player>
-                </div>
-              </div>
-            </div>
-            <div class="d-flex justify-content-center align-items-center">
-              <h1
-                id="WishMessage"
-                class="text-center text-light text mt-4 siri-message"
-              >
-                Initializing...
-              </h1>
-            </div>
+      <div class="workspace">
+        <section id="Oval" aria-label="Assistant home">
+          <div id="JarvisHood" aria-hidden="true"><canvas id="canvasOne"></canvas></div>
+          <h2>How can I help?</h2>
+          <div class="prompts" role="group" aria-label="Draft a request">
+            <button data-draft="Show system resources"><svg><use href="#activity"/></svg>System resources</button>
+            <button data-draft="Find a file called "><svg><use href="#files"/></svg>Find a file</button>
+            <button data-draft="What's on my display?"><svg><use href="#screen"/></svg>Read my screen</button>
           </div>
-        </div>
-      </section>
+        </section>
+        <section id="SiriWave" aria-label="Current request" hidden>
+          <div id="siri-container" aria-hidden="true"></div>
+          <h2 class="siri-message">Listening…</h2>
+          <div id="HoodResponse" class="hood-response-shell" hidden>
+            <article id="HoodResponseCard" class="hood-response-card">
+              <header>
+                <button id="CloseResponse" title="Back to home (Esc)" aria-label="Back to home"><svg><use href="#back"/></svg></button>
+                <h2 id="Query">JARVIS</h2>
+                <button id="HoodResponseCopy" aria-label="Copy response" title="Copy response"><svg><use href="#copy"/></svg></button>
+              </header>
+              <div id="HoodResponseBody" class="jarvis-response-body" tabindex="0" role="region" aria-label="Response"></div>
+            </article>
+          </div>
+        </section>
+        <section id="ConversationViewer" aria-labelledby="ConversationViewerTitle" aria-hidden="true" hidden>
+          <header>
+            <h2 id="ConversationViewerTitle">Conversation</h2>
+            <button id="ConversationViewerHistory" title="Switch conversation" aria-label="Switch conversation" aria-haspopup="dialog"><svg><use href="#history"/></svg></button>
+            <button id="ConversationViewerClose" aria-label="Close conversation" title="Close conversation (Esc)"><svg><use href="#close"/></svg></button>
+          </header>
+          <div id="ConversationViewerBody" tabindex="0" role="log" aria-label="Messages"></div>
+          <div id="ConversationProgress" role="status" hidden></div>
+        </section>
+      </div>
 
-      <section id="Oval" class="mb-4" hidden>
-        <button
-          id="ChatBtn"
-          class="jarvis-history-toggle"
-          type="button"
-          aria-label="Open chat history"
-          title="Chat history"
-        >
-          <i class="bi bi-chat-dots"></i>
+      <footer>
+        <div id="ContinuousListeningIndicator" hidden>
+          <span id="ContinuousListeningStatusText" role="status"></span>
+          <button id="ContinuousListeningPauseBtn" aria-label="Pause continuous listening"><svg><use href="#pause"/></svg>Pause</button>
+        </div>
+      <form class="composer" id="TextInput" autocomplete="off">
+        <button class="new-chat" type="button" aria-label="New conversation" title="New conversation"><svg><use href="#plus"/></svg></button>
+        <input id="chatbox" type="text" aria-label="Message JARVIS" placeholder="Ask JARVIS anything…">
+        <button type="button" id="MicBtn" class="microphone" aria-label="Speak once" title="Speak once (Alt+J)" aria-keyshortcuts="Alt+J"><svg><use href="#mic"/></svg></button>
+        <button type="button" id="ContinuousListeningBtn" class="voice-mode-btn" aria-label="Continuous listening" aria-pressed="false" title="Start continuous listening">
+          <span class="voice-mode-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
         </button>
-        <div id="HistoryPeek" class="history-peek" aria-hidden="true">
-          <div class="history-peek-header">
-            <span>J.A.R.V.I.S</span>
-            <strong>Recent chats</strong>
-          </div>
-
-          <div id="HistoryPeekList" class="history-peek-list"></div>
-
-          <div class="history-peek-hint">Click to open full history</div>
-        </div>
-        <div class="row">
-          <div class="col-md-1"></div>
-          <div class="col-md-10">
-            <div
-              class="d-flex justify-content-center align-items-center"
-              style="height: 80vh"
-            >
-              <canvas
-                id="canvasOne"
-                width="700"
-                height="420"
-                style="position: absolute"
-              ></canvas>
-
-              <div id="JarvisHood">
-                <div class="square">
-                  <span class="circle"></span>
-                  <span class="circle"></span>
-                  <span class="circle"></span>
-                </div>
-              </div>
-
-
-            </div>
-            <h5 class="text text-light text-center">Ask me anything</h5>
-
-            <div class="col-md-12 mt-4 pt-4">
-              <div class="text-center">
-                <div id="TextInput" class="d-flex">
-                  <input
-                    type="text"
-                    class="input-field"
-                    name="chatbox"
-                    id="chatbox"
-                    placeholder="type here ..."
-                  />
-                  <button id="SendBtn" class="glow-on-hover" hidden>
-                    <i class="bi bi-send"></i>
-                  </button>
-                  <button id="MicBtn" class="glow-on-hover">
-                    <i class="bi bi-mic"></i>
-                  </button>
-                  <button
-                    id="ContinuousListeningBtn"
-                    class="voice-mode-btn"
-                    type="button"
-                    aria-label="Enable continuous listening"
-                    aria-pressed="false"
-                    title="Enable continuous listening"
-                  >
-                    <span class="voice-mode-waveform" aria-hidden="true">
-                      <span></span><span></span><span></span><span></span><span></span>
-                    </span>
-                  </button>
-                  <button id="SettingsBtn" class="glow-on-hover">
-                    <i class="bi bi-gear"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-1"></div>
-        </div>
-      </section>
-
-      <!-- Conversation transcript viewer -->
-      <section
-        id="ConversationViewer"
-        class="conversation-viewer"
-        aria-hidden="true"
-      >
-        <header class="conversation-viewer-header">
-          <div class="conversation-viewer-heading">
-            <span>CONVERSATION</span>
-
-            <h2 id="ConversationViewerTitle">Selected conversation</h2>
-          </div>
-
-          <div class="conversation-viewer-actions">
-            <button
-              id="ConversationViewerHistory"
-              class="conversation-viewer-history"
-              type="button"
-              aria-label="Switch conversation"
-              title="Open conversation history"
-            >
-              <i class="bi bi-chat-left-text"></i>
-              <span>History</span>
-            </button>
-
-            <button
-              id="ConversationViewerClose"
-              class="conversation-viewer-close"
-              type="button"
-              aria-label="Close conversation"
-              title="Close conversation"
-            >
-              <i class="bi bi-x-lg"></i>
-            </button>
-          </div>
-        </header>
-
-        <div id="ConversationViewerBody" class="conversation-viewer-body"></div>
-        <div class="conversation-input-dock">
-          <div id="ConversationTextInput" class="d-flex">
-            <input
-              type="text"
-              class="input-field"
-              id="ConversationChatbox"
-              placeholder="Continue this conversation..."
-              autocomplete="off"
-            />
-
-            <button id="ConversationSendBtn" class="glow-on-hover" hidden>
-              <i class="bi bi-send"></i>
-            </button>
-
-            <button id="ConversationMicBtn" class="glow-on-hover" type="button">
-              <i class="bi bi-mic"></i>
-            </button>
-
-            <button
-              id="ConversationContinuousListeningBtn"
-              class="voice-mode-btn"
-              type="button"
-              aria-label="Enable continuous listening"
-              aria-pressed="false"
-              title="Enable continuous listening"
-            >
-              <span class="voice-mode-waveform" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span>
-              </span>
-            </button>
-
-            <button
-              id="ConversationSettingsBtn"
-              class="glow-on-hover"
-              type="button"
-            >
-              <i class="bi bi-gear"></i>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section id="SiriWave" class="mb-4" hidden>
-        <div class="container">
-          <div class="row">
-            <div class="col-md-12">
-              <div
-                class="d-flex justify-content-center align-items-center"
-                style="height: 100vh"
-              >
-                <div class="">
-                  <p
-                    class="text-start text-light mb-4 siri-message"
-                    style="font-size: 28px"
-                  >
-                    Welcome Sir ! J.A.R.V.I.S at your Service
-                  </p>
-
-                  <div id="siri-container"></div>
-
-                  <div id="HoodResponse" class="hood-response-shell" hidden>
-                    <article
-                      id="HoodResponseCard"
-                      class="jarvis-response-card hood-response-card"
-                    >
-                      <div class="jarvis-response-header">
-                        <div class="jarvis-response-brand">
-                          <div class="jarvis-response-icon">
-                            <i class="bi bi-stars"></i>
-                          </div>
-
-                          <div class="jarvis-response-title">
-                            <strong>JARVIS</strong>
-                            <span>AI RESPONSE</span>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          id="HoodResponseCopy"
-                          class="jarvis-copy-response"
-                          aria-label="Copy response"
-                        >
-                          <i class="bi bi-copy"></i>
-                          Copy
-                        </button>
-                      </div>
-
-                      <div
-                        id="HoodResponseBody"
-                        class="jarvis-response-body"
-                      ></div>
-
-                      <div class="jarvis-response-footer">
-                        <span>
-                          <i class="bi bi-stars"></i>
-                          JARVIS
-                        </span>
-
-                        <span class="jarvis-response-status">
-                          Response ready
-                        </span>
-                      </div>
-                    </article>
-                  </div>
-
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+        <button type="submit" id="SendBtn" class="send" aria-label="Send message" title="Send message" hidden><svg><use href="#send"/></svg></button>
+      </form>
+      <form class="composer" hidden id="ConversationTextInput" autocomplete="off">
+        <button class="new-chat" type="button" aria-label="New conversation" title="New conversation"><svg><use href="#plus"/></svg></button>
+        <input id="ConversationChatbox" type="text" aria-label="Message JARVIS" placeholder="Continue this conversation…">
+        <button type="button" id="ConversationMicBtn" class="microphone" aria-label="Speak once" title="Speak once (Alt+J)" aria-keyshortcuts="Alt+J"><svg><use href="#mic"/></svg></button>
+        <button type="button" id="ConversationContinuousListeningBtn" class="voice-mode-btn" aria-label="Continuous listening" aria-pressed="false" title="Start continuous listening">
+          <span class="voice-mode-waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+        </button>
+        <button type="submit" id="ConversationSendBtn" class="send" aria-label="Send message" title="Send message" hidden><svg><use href="#send"/></svg></button>
+      </form>
+        <div class="hints"><kbd>Enter</kbd> Send <i></i> <kbd>Alt</kbd> + <kbd>J</kbd> Speak <i></i> <kbd>Esc</kbd> Back</div>
+      </footer>
     </div>
+  </main>
+  <div id="Notice" hidden>
+    <span role="alert" id="NoticeText"></span>
+    <button aria-label="Dismiss notification"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="Announcements" class="sr-only" role="status"></div>
 
-    <div
-      id="ContinuousListeningIndicator"
-      class="continuous-listening-indicator"
-      role="status"
-      aria-live="polite"
-      hidden
-    >
-      <span class="continuous-listening-dot" aria-hidden="true"></span>
-      <span id="ContinuousListeningStatusText">Listening continuously</span>
-      <button
-        id="ContinuousListeningPauseBtn"
-        class="continuous-listening-pause"
-        type="button"
-        aria-label="Pause continuous listening"
-        title="Pause listening"
-      >
-        <i class="bi bi-pause-fill" aria-hidden="true"></i>
-        Pause
-      </button>
-    </div>
-
-    <div
-      id="SettingsBackdrop"
-      class="settings-backdrop"
-      aria-hidden="true"
-    ></div>
-
-    <aside
-      id="SettingsPanel"
-      class="settings-panel"
-      aria-hidden="true"
-      aria-label="JARVIS settings"
-    >
-      <div class="settings-header">
-        <div class="settings-heading">
-          <span>J.A.R.V.I.S</span>
-
-          <h2>Settings</h2>
-
-          <small>Personalize your assistant</small>
-        </div>
-
-        <button
-          id="SettingsCloseBtn"
-          class="settings-close-btn"
-          type="button"
-          aria-label="Close settings"
-          title="Close"
-        >
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-
-      <div class="settings-body">
-        <section class="settings-group">
-          <span class="settings-group-label"> Voice </span>
-
-          <div class="settings-item">
-            <div class="settings-item-content">
-              <strong>Voice responses</strong>
-
-              <span> Allow JARVIS to speak responses aloud. </span>
-            </div>
-
-            <label class="settings-switch">
-              <input type="checkbox" id="SettingsVoiceEnabled" />
-
-              <span class="settings-switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="settings-item settings-item-column">
-            <label for="SettingsVoiceEn">English voice</label>
-            <select id="SettingsVoiceEn" class="settings-select">
-              <option value="">Use configured voice</option>
-              <option value="bm_daniel">Daniel · British</option>
-              <option value="bm_george">George · British</option>
-              <option value="bf_emma">Emma · British</option>
-              <option value="am_michael">Michael · American</option>
-              <option value="af_heart">Heart · American</option>
-            </select>
-            <label for="SettingsVoiceHi">Hindi voice</label>
-            <select id="SettingsVoiceHi" class="settings-select">
-              <option value="">Use configured voice</option>
-              <option value="hm_omega">Omega</option>
-              <option value="hm_psi">Psi</option>
-              <option value="hf_alpha">Alpha</option>
-              <option value="hf_beta">Beta</option>
-            </select>
-            <label for="SettingsVoiceSpeed">Speaking speed</label>
-            <select id="SettingsVoiceSpeed" class="settings-select">
-              <option value="">Use configured speed</option>
-              <option value="0.8">0.8×</option>
-              <option value="0.9">0.9×</option>
-              <option value="0.96">0.96×</option>
-              <option value="1">1×</option>
-              <option value="1.1">1.1×</option>
-              <option value="1.25">1.25×</option>
-            </select>
-          </div>
-
-          <div class="settings-item settings-item-column">
-            <div class="settings-item-content">
-              <strong>Hands-free listening</strong>
-              <span>Use the purple voice-wave button beside the microphone in either message bar to start or pause continuous listening. JARVIS only activates it after authentication.</span>
-            </div>
-          </div>
-        </section>
-
-        <section class="settings-group">
-          <span class="settings-group-label"> Language </span>
-
-          <div class="settings-item settings-item-column">
-            <div class="settings-item-content">
-              <strong>Response language</strong>
-
-              <span> Choose how JARVIS should respond. </span>
-            </div>
-
-            <select id="SettingsResponseLanguage" class="settings-select">
-              <option value="auto">Auto — follow user</option>
-
-              <option value="en">English</option>
-
-              <option value="hi">Hindi</option>
-            </select>
-          </div>
-        </section>
-
-        <section class="settings-group">
-          <span class="settings-group-label">Visual questions</span>
-          <div class="settings-item settings-item-column">
-            <div class="settings-item-content">
-              <strong>Ask before each capture</strong>
-              <span>After you say “confirm”, JARVIS sends one image per requested source to your configured OmniRoute vision model. Images may leave your computer.</span>
-            </div>
-          </div>
-          <div class="settings-item">
-            <div class="settings-item-content">
-              <strong>Primary screen</strong>
-              <span>Try “Read my screen and explain this error.”</span>
-            </div>
-            <label class="settings-switch">
-              <input id="SettingsVisionScreen" type="checkbox" aria-label="Allow screen questions" />
-              <span class="settings-switch-slider"></span>
-            </label>
-          </div>
-          <div class="settings-item">
-            <div class="settings-item-content">
-              <strong>Camera</strong>
-              <span>Try “Look through my camera and describe this object.”</span>
-            </div>
-            <label class="settings-switch">
-              <input id="SettingsVisionCamera" type="checkbox" aria-label="Allow camera questions" />
-              <span class="settings-switch-slider"></span>
-            </label>
-          </div>
-        </section>
-
-        <div
-          id="SettingsSaveStatus"
-          class="settings-save-status"
-          aria-live="polite"
-        ></div>
-      </div>
-    </aside>
-    <div id="HistoryBackdrop" class="history-backdrop" aria-hidden="true"></div>
-
-    <aside
-      id="HistorySidebar"
-      class="history-sidebar"
-      aria-hidden="true"
-      aria-label="Conversation history"
-    >
-      <div class="history-header">
-        <div class="history-heading">
-          <span class="history-eyebrow"> J.A.R.V.I.S </span>
-
-          <h2>Conversations</h2>
-
-          <span class="jarvis-history-subtitle">
-            Your conversation history
-          </span>
-        </div>
-
-        <button
-          id="HistoryCloseBtn"
-          class="history-close-btn"
-          type="button"
-          aria-label="Close chat history"
-          title="Close"
-        >
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-
-      <div class="history-toolbar">
-        <button type="button" id="NewConversationBtn" class="history-new-btn">
-          <i class="bi bi-plus-lg"></i>
-          <span>New Conversation</span>
-        </button>
-      </div>
-
-      <div class="history-section-label">
-        <span>Recent conversations</span>
-      </div>
-
-      <div id="conversation-history" class="conversation-history">
-        <div class="history-loading">
-          <i class="bi bi-arrow-repeat"></i>
-          <span>Loading conversations...</span>
-        </div>
-      </div>
-
-      <div class="history-current-divider">
-        <span>Current session</span>
-      </div>
-    </aside>
-
-    <!--Jquery  -->
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.4/jquery.min.js"></script>
-
-    <!-- Bootstrap -->
-    <script
-      src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
-      integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
-      crossorigin="anonymous"
-    ></script>
-
-    <!-- Particle js -->
-    <script src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.11.2/jquery-ui.min.js"></script>
-    <script src="script.js"></script>
-
-    <!-- Siri Wave -->
-    <script src="https://unpkg.com/siriwave/dist/siriwave.umd.min.js"></script>
-
-    <!-- Texllate js -->
-    <script src="assets/vendore/texllate/jquery.fittext.js"></script>
-    <script src="assets/vendore/texllate/jquery.lettering.js"></script>
-    <script src="http://jschr.github.io/textillate/jquery.textillate.js"></script>
-
-    <!-- lottie files -->
-    <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
-
-    <!-- Load eel.js first so Python can call JS functions as soon as page is ready -->
-    <script src="/eel.js"></script>
-
-    <!-- Minimal fallback UI functions so Python's eel.DisplayMessage/receiverText/senderText/ShowHood always work.
-         controller.js / main.js may override these if they define the same names. -->
-    <script>
-      (function () {
-        function appendToChat(title, text, cls) {
-          try {
-            const body =
-              document.getElementById("chat-canvas-body") || document.body;
-            const el = document.createElement("div");
-            el.className = cls || "jarvis-message p-2 mb-2";
-            el.style.color = "#fff";
-            // simple escaping
-            const safe = String(text)
-              .replace(/</g, "&lt;")
-              .replace(/>/g, "&gt;");
-            el.innerHTML = `<strong>${title}</strong>: <span>${safe}</span>`;
-            // prepend so newest messages show at top (same as earlier UI)
-            if (body.firstChild) body.insertBefore(el, body.firstChild);
-            else body.appendChild(el);
-          } catch (e) {
-            console.error("appendToChat error", e);
-          }
-        }
-
-        // Define only if not already defined by your controller scripts
-        if (typeof window.DisplayMessage !== "function") {
-          window.DisplayMessage = function (text) {
-            appendToChat("Status", text, "status-message");
-          };
-        }
-        if (typeof window.receiverText !== "function") {
-          window.receiverText = function (text) {
-            appendToChat("JARVIS", text, "jarvis-reply");
-          };
-        }
-        if (typeof window.senderText !== "function") {
-          window.senderText = function (text) {
-            appendToChat("You", text, "user-query");
-          };
-        }
-        if (typeof window.ShowHood !== "function") {
-          window.ShowHood = function () {
-            try {
-              const hood =
-                document.getElementById("Oval") ||
-                document.getElementById("JarvisHood");
-              if (hood) hood.hidden = false;
-            } catch (e) {}
-          };
-        }
-      })();
-    </script>
-    <!-- Markdown rendering -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-    <!-- Safe HTML sanitization -->
-    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
-
-    <!-- Your app scripts can override the fallback above -->
-    <script src="main.js"></script>
-    <script src="controller.js"></script>
-
-    <script>
-      const input = document.querySelector("#TextInput");
-      const globe = document.querySelector(".square");
-      let typingTimer;
-
-      input.addEventListener("input", () => {
-        globe.classList.add("typing");
-
-        // remove typing effect after 1s of inactivity
-        clearTimeout(typingTimer);
-        typingTimer = setTimeout(() => {
-          globe.classList.remove("typing");
-        }, 1000);
-      });
-    </script>
-  </body>
+  <dialog id="HistorySidebar" aria-labelledby="history-title">
+    <header><h2 id="history-title">History</h2>
+      <button id="HistoryCloseBtn" aria-label="Close history" data-close><svg><use href="#close"/></svg></button>
+    </header>
+    <button id="NewConversationBtn" class="new-chat primary"><svg><use href="#plus"/></svg>New conversation</button>
+    <input id="SearchHistory" type="search" placeholder="Search recent conversations" aria-label="Search recent conversations">
+    <div id="HistoryStatus" role="status"></div>
+    <button id="RetryHistory" hidden>Reload history</button>
+    <div id="conversation-history"></div>
+  </dialog>
+  <dialog id="SettingsPanel" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">Settings</h2>
+      <button id="SettingsCloseBtn" aria-label="Close settings" data-close><svg><use href="#close"/></svg></button>
+    </header>
+    <div id="SettingsSaveStatus" role="status"></div>
+    <button id="RetrySettings" hidden>Reload settings</button>
+    <fieldset id="Preferences" disabled>
+      <legend>Speech</legend>
+      <label>Speak responses<input type="checkbox" id="SettingsVoiceEnabled" data-key="voice_enabled"></label>
+      <label>Language<select id="SettingsResponseLanguage" data-key="response_language">
+        <option value="auto">Automatic</option><option value="en">English</option><option value="hi">Hindi</option>
+      </select></label>
+      <label>English voice<select id="SettingsVoiceEn" data-key="voice_en">
+        <option value="">Configured voice</option>
+        <option value="bm_daniel">Daniel · British</option><option value="bm_george">George · British</option>
+        <option value="bf_emma">Emma · British</option><option value="am_michael">Michael · American</option>
+        <option value="af_heart">Heart · American</option>
+      </select></label>
+      <label>Hindi voice<select id="SettingsVoiceHi" data-key="voice_hi">
+        <option value="">Configured voice</option>
+        <option value="hm_omega">Omega</option><option value="hm_psi">Psi</option>
+        <option value="hf_alpha">Alpha</option><option value="hf_beta">Beta</option>
+      </select></label>
+      <label>Speaking speed<select id="SettingsVoiceSpeed" data-key="voice_speed">
+        <option value="">Configured speed</option>
+        <option value="0.8">0.8×</option><option value="0.9">0.9×</option><option value="0.96">0.96×</option>
+        <option value="1">1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option>
+      </select></label>
+      <h3>Hands-free listening</h3>
+      <p>Use the purple voice-wave button beside the microphone to start or pause continuous listening after sign-in.</p>
+      <h3>Visual questions</h3>
+      <p>Each request needs spoken confirmation. Selected images go to OmniRoute and may leave this computer.</p>
+      <label>Screen<input type="checkbox" id="SettingsVisionScreen" data-key="vision_screen"></label>
+      <label>Camera<input type="checkbox" id="SettingsVisionCamera" data-key="vision_camera"></label>
+    </fieldset>
+  </dialog>
+</body>
 </html>
