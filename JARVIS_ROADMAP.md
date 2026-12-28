@@ -376,7 +376,9 @@ Implementation checkpoint (2026-11-07, branch `phase-8-reliability-2026-11-07`):
 
 # Phase 9 — Advanced Voice & Vision
 
-This is where the assistant becomes substantially more capable as a voice/vision assistant.
+**Implementation checkpoint · 28 December 2026** — [`3890e80`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/3890e80b524455051e06e23bb2bfaa112c80df68) on `test-jarvis`. [GitHub Actions #129](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/52305970084) passed 389 regression tests with five warnings and 20 Windows voice tests. The Windows job repeats a subset of the suite with simulated devices.
+
+**Phase status** 🟡 Code and automated checks are in place. Complete the [Windows checks](docs/phase-9-windows.md) before recording a final Phase 9 checkpoint.
 
 ## Phase 9.1 — Continuous Listening Engine
 
@@ -395,19 +397,8 @@ This is where the assistant becomes substantially more capable as a voice/vision
 
 **UI control refinement (2026-11-10):** Replaced the continuous-listening settings checkbox with an accessible ChatGPT-style waveform button in the main and conversation composers. Both controls invoke the existing authenticated single-worker listener; the Python listener remains authoritative for active-state updates. The one-shot microphone remains a separate control and is disabled while continuous listening owns the microphone. The live listening indicator and pause fallback remain available. Automated UI lifecycle coverage is added in `tests/test_continuous_listening_ui.py`; local Windows interaction validation is required before recording this UI refinement as owner-verified.
 
-**Scope note:** Phase 9.1 is a sequential, half-duplex listening loop. The microphone is not opened while JARVIS is processing or speaking, which prevents its own TTS output from being transcribed. Voice barge-in without a wake word, acoustic echo cancellation, and full-duplex capture remain Phase 9.2 work.
-
-Possible areas:
-
-- [ ] Better interruption / barge-in handling
-- [ ] Improved wake-word reliability
-- [ ] Speaker/voice personalization
-- [ ] Screen/vision understanding
-- [ ] Camera-based interaction
-- [ ] Richer multimodal commands
 - [x] FaceNet/MTCNN authentication foundation exists
-
-Recent local Kokoro TTS work belongs to the broader voice capability work, but it does not by itself close Phase 9.
+- [ ] Verify the updated waveform button in both composers on the target Windows system
 
 **Validation checkpoint (2026-11-08):** Owner-reported live Windows verification completed. The automated suite passed **163 tests**, with 6 dependency warnings and no failures. Continuous Listening, consecutive commands, stop/pause, microphone handoff, Notepad open/read, and wake-word restoration were verified.
 
@@ -430,19 +421,52 @@ Recent local Kokoro TTS work belongs to the broader voice capability work, but i
 - [x] Add a Windows CI job for mocked TTS interruption and playback-cleanup regression tests
 - [x] Run the complete pytest suite and inspect CI — GitHub Actions run #43: **149 passed, 5 warnings** (2026-11-08)
 - [ ] Validate barge-in timing and microphone handoff on Windows hardware
-- [ ] Implement wake-word-free speech barge-in after reliable AEC is available
-- [x] Investigate Windows-compatible AEC candidates and capture requirements (Echoff alpha, pywebrtc-audio beta, Windows AEC APO); integration remains pending
+- [x] Implement optional speech interruption with Echoff, WebRTC voice detection and local Whisper in continuous mode
+- [x] Investigate Windows-compatible AEC candidates and capture requirements (Echoff alpha, pywebrtc-audio beta, Windows AEC APO)
 - [ ] Validate no TTS self-triggering, false interruptions, or competing microphone readers
 
-**Implementation note:** The current increment is wake-word barge-in: say "Jarvis" during playback to stop JARVIS. It does not yet support interrupting with arbitrary speech. Acoustic echo cancellation and full-duplex capture remain open; see `docs/phase-9.2-voice-interaction.md`.
+Wake-word interruption remains the default. The optional adapter uses one microphone and playback reference, buffers cleaned speech, discards truncated phrases and hands the new request to the existing worker once. See the [audio setup and acceptance criteria](docs/phase-9.2-voice-interaction.md).
 
 - [x] Add isolated optional Echoff 0.3.0 probe dependency without changing normal runtime requirements
 - [x] Document repeatable Windows AEC device discovery, capture, privacy, and acceptance procedure
 - [ ] Run AEC probe on the target Windows microphone and output endpoints
 - [ ] Review raw/AEC recordings and confirm near-end speech preservation
-- [ ] Integrate a single-owner AEC capture path only after hardware acceptance
+- [x] Add the single-owner AEC adapter behind separate hardware acceptance and enable flags
+- [x] Exercise the real Echoff processor with simulated speaker leakage and overlapping speech. Playback alone caused no interruption. A second synthetic voice triggered interruption 0.42 seconds after onset in this sample.
+- [ ] Enable the optional adapter on the accepted device pair and verify interruption, turn handoff and device recovery
 
-**Phase status:** 🟡 Implementation started; automated and live validation pending
+## Phase 9.3 — Wake-word reliability
+
+- [x] Start wake detection after authentication, coalesce repeated hits and dispatch directly to the assistant
+- [x] Wait for microphone release before STT and recover from device errors with bounded retry delays
+- [x] Test ownership, duplicate activation prevention, retry and playback interruption with simulated streams
+- [ ] Verify real wake sensitivity, repeated hits and microphone reconnection on Windows
+
+## Phase 9.4 — Voice personalization
+
+- [x] Persist English and Hindi Kokoro choices and speaking speed in Settings, with an option to use the environment defaults
+- [x] Test voice selection, speed limits, persistence and fallback. Check Settings in Chromium with a simulated Eel connection.
+- [ ] Verify audible voice changes in both languages and persistence after restarting JARVIS on Windows
+
+## Phase 9.5 — Screen understanding
+
+- [x] Recognize explicit visual questions and capture one primary-screen image after opt-in, authentication and one-time confirmation
+- [x] Send images only to the configured OmniRoute vision model with no client-side redirect, retry or text-model fallback
+- [ ] Check a real screen question and permission refusal on the target PC
+
+## Phase 9.6 — Camera interaction
+
+- [x] Support a single webcam image with a separate camera permission and configurable index
+- [x] Release the camera after success or failure and block partial requests
+- [ ] Confirm camera selection, image quality and device release with the actual webcam
+
+## Phase 9.7 — Multimodal commands
+
+- [x] Combine a typed or spoken question with two labeled images in one approved request
+- [x] Keep visual answers out of the automation router, conversation history and long-term memory
+- [x] Test disabled permissions, refusal, revocation, audit failure, capture failure, image encoding and provider errors
+- [ ] Validate a two-image comparison through an image-capable OmniRoute model
+- [ ] Record the final Phase 9 checkpoint after the remaining live checks pass
 
 ---
 
@@ -560,7 +584,12 @@ PHASE 8
 PHASE 9
   🟡 Advanced Voice + Vision
       ├─ 9.1 ✅ Continuous Listening Engine — core live validation complete
-      └─ 9.2 🟡 Advanced Voice Interaction — pending-answer capture implemented; hardware validation open
+      ├─ 9.2 🟡 Optional speech interruption and echo cancellation — hardware checks open
+      ├─ 9.3 🟡 Wake-word recovery — live microphone checks open
+      ├─ 9.4 🟡 Voice preferences — English and Hindi playback checks open
+      ├─ 9.5 🟡 Primary screen questions — live capture check open
+      ├─ 9.6 🟡 Camera questions — webcam check open
+      └─ 9.7 🟡 Combined visual questions — model and device checks open
         ↓
 PHASE 10
   ⏳ AI Provider / Model Configuration

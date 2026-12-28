@@ -1,8 +1,8 @@
 # Phase 9.2 — Advanced Voice Interaction
 
-## First implementation increment
+## Default playback behavior
 
-This branch introduces a conservative, half-duplex-compatible barge-in path:
+Without the optional Windows audio setup, say “Jarvis” during playback to interrupt.
 
 - Continuous SpeechRecognition capture keeps the microphone while the user is speaking.
 - Porcupine remains paused during continuous capture and command processing.
@@ -25,19 +25,23 @@ The defaults are documented in `.env.example`:
 
 Values are parsed defensively and clamped. Invalid environment values fall back to defaults.
 
-## Current limitations
+## Optional speech interruption
 
-This increment is **wake-word barge-in**, not unrestricted speech barge-in: the user says "Jarvis" while JARVIS is speaking, then gives the next request after playback stops.
+After hardware acceptance, the continuous listener can recognize a new spoken request during conversational and visual answers. The feature starts disabled. The [Windows checklist](phase-9-windows.md) covers all Phase 9 features.
 
-Acoustic echo cancellation is not implemented. Porcupine's wake-word detection is intentionally used for this first increment instead of a raw energy-only interruption trigger, which could mistake JARVIS's own loudspeaker output for user speech. Full-duplex, wake-word-free interruption requires a Windows-compatible capture/playback reference path and tested AEC integration before it can be enabled safely.
+During a supported playback window, the assistant reserves the microphone, waits for the wake worker to release it, then starts Echoff. Echoff pairs Windows render-loopback audio with microphone samples. Both Porcupine and WebRTC voice detection receive only the cleaned stream. The detector waits for Echoff to report a stable, aligned echo path, then requires eight voiced frames in a ten-frame window. Short answers and weak speaker leakage may never meet the readiness threshold. A wake-word hit can still interrupt while the filter warms up.
+
+The listener keeps up to 320 ms of pre-roll, stops playback on speech, and ends the captured utterance after 640 ms of silence. It discards incomplete phrases at eight seconds, discontinuities and obvious transcript echoes. Local Whisper processes the interrupted phrase without a cloud transcription fallback. The existing continuous worker handles the new turn once. A new command still goes through the normal interpretation and permission checks. The permission prompt itself uses the regular confirmation listener.
+
+If initialization fails, the wake worker can resume. If capture fails to shut down, continuous mode pauses so a second reader cannot open the device.
 
 ## Validation
 
 Run on the project's Windows environment:
 
 ```powershell
-pytest tests/test_continuous_listening.py -q
-pytest -q
+python -m pytest tests/test_continuous_listening.py tests/test_phase9_voice_interruption.py tests/test_phase9_handoff.py -q
+python -m pytest -q
 ```
 
 Then verify manually with a microphone and speakers/headphones:
@@ -61,11 +65,11 @@ A second option is [pywebrtc-audio](https://github.com/strands-labs/pywebrtc-aud
 
 Windows also exposes an AEC APO framework, but this depends on the capture endpoint's audio driver/APO support and the selected render endpoint. It is not a universal app-level switch that JARVIS can assume is present.
 
-### Architecture required before integration
+### Capture architecture
 
 AEC must receive the actual audio rendered by JARVIS as its far-end reference and the microphone as its near-end signal. The streams must be timestamp-aligned. Therefore, adding an AEC DSP call after the existing SpeechRecognition capture would be insufficient: JARVIS would still have opened the microphone without an aligned playback reference.
 
-The intended integration should use one process-local capture owner/broker:
+The optional playback window follows these ownership rules.
 
 1. Own the microphone and speaker-loopback capture streams in one component.
 2. Align reference and microphone frames and feed them to WebRTC AEC.
@@ -75,13 +79,13 @@ The intended integration should use one process-local capture owner/broker:
 
 ### Decision
 
-Do **not** add Echoff or pywebrtc-audio to the main requirements yet. Before integration, test on the target Windows PC with the actual selected microphone and speaker/headphone endpoints. Measure echo reduction while JARVIS speaks, confirm that the user's near-end speech remains intelligible, test output-device switching, and verify startup/shutdown/recovery. Keep AEC opt-in until those tests pass.
+Do **not** add Echoff or pywebrtc-audio to the main requirements yet. Before enabling the optional adapter, test on the target Windows PC with the actual selected microphone and speaker/headphone endpoints. Measure echo reduction while JARVIS speaks, confirm that the user's near-end speech remains intelligible, test output-device switching, and verify startup/shutdown/recovery. Keep AEC opt-in until those tests pass.
 
-This investigation closes the research task only; AEC integration, arbitrary-speech barge-in, and full-duplex capture remain incomplete.
+The optional adapter is implemented in `engine/duplex.py`. Hardware acceptance remains open.
 
 ## Isolated Windows AEC hardware probe (Echoff 0.3.0)
 
-The probe dependency is intentionally isolated from the normal application dependencies. It must not be imported by `run.py`, `engine/command.py`, or the default speech path before the target hardware has passed the acceptance checks below.
+Echoff and the WebRTC voice detector are optional. The default speech path imports neither dependency.
 
 OpenJarvis provides a useful architectural reference: its Faster-Whisper speech backend accepts audio data independently of device capture. J.A.R.V.I.S should preserve the same separation when AEC is integrated: capture and clean the audio first, then hand cleaned audio to the existing STT path. Do not create a second microphone reader or feed unsynchronized microphone and speaker streams into the AEC processor.
 
@@ -106,11 +110,14 @@ Record the selected microphone and render/output device names. Connect the same 
 
 ### Capture a raw-versus-AEC comparison
 
+In PowerShell, with JARVIS closed and the virtual environment active, run the following commands.
+
 ```powershell
-python -m echoff record --duration 25
+$probe = Join-Path $env:TEMP ("jarvis-aec-" + [guid]::NewGuid())
+python -m echoff record --duration 25 --output $probe
 ```
 
-During the capture, use a repeatable sequence:
+The output folder is in your local temporary directory. Delete the recordings after review. During capture, follow this sequence.
 
 1. Play continuous spoken audio through the selected output device for at least ten seconds while remaining silent. This creates a far-end-only interval for checking speaker leakage.
 2. Stop playback and speak several normal commands into the selected microphone. This checks that AEC does not suppress the user's own speech.
@@ -119,7 +126,8 @@ During the capture, use a repeatable sequence:
 For a repeatable far-end-only stimulus, first confirm that `ffplay -version` works, then use a known speech WAV:
 
 ```powershell
-python -m echoff record --play-wav C:\audio\\known-speech.wav --repetitions 3
+$stimulus = Join-Path $env:TEMP ("jarvis-aec-" + [guid]::NewGuid())
+python -m echoff record --play-wav C:\audio\known-speech.wav --repetitions 3 --output $stimulus
 ```
 
 Use an actual local WAV path. Keep the microphone silent during the stimulus portion. The Echoff CLI prints the artifact directory. Preserve it outside the repository and inspect at least:
@@ -130,7 +138,7 @@ Use an actual local WAV path. Keep the microphone silent during the stimulus por
 
 ### Acceptance criteria
 
-Do not integrate AEC into the J.A.R.V.I.S runtime unless all of these are satisfied on the target Windows PC:
+Leave speech interruption disabled until the following checks pass on the target Windows PC.
 
 - The capture status is `completed`, not `incomplete`, `degraded`, or `failed`.
 - The three primary tracks have matching duration/frame counts.
@@ -147,18 +155,18 @@ Echoff's `echo_path_ready` indicator is a readiness heuristic, not proof that al
 
 The capture artifacts may contain private microphone speech and all computer audio routed through the selected output. Keep the artifacts local, do not commit them, and inspect `git status --short` before any push. Do not upload recordings unless their contents have been reviewed and sharing is intentional.
 
-### Runtime integration gate
+### Enabling the verified device pair
 
-Until the hardware acceptance criteria pass:
+After the checks pass, set both switches in your local `.env` and restart JARVIS. The first records your manual review. The second enables speech interruption.
 
-- Keep the current half-duplex listener and wake-word-only TTS interruption as the production behavior.
-- Do not add Echoff to `requirements.txt`.
-- Do not enable wake-word-free barge-in or full-duplex capture.
-- Do not allow Porcupine, SpeechRecognition, or a future AEC capture service to open competing microphone streams.
+```dotenv
+JARVIS_AEC_HARDWARE_VERIFIED=1
+JARVIS_SPEECH_BARGE_IN=1
+```
 
-After acceptance, the implementation should use one capture owner for both the microphone and render-loopback reference, dispatch bounded cleaned-audio frames to VAD/STT and the interruption detector, and retain the current half-duplex path as a safe fallback. AEC must be opt-in until the full Windows lifecycle and false-interruption tests pass.
+Use `JARVIS_AEC_MICROPHONE` and `JARVIS_AEC_OUTPUT` for the device selectors you tested, or leave both empty for the tested Windows defaults. If either endpoint or placement changes, reset both flags to zero and repeat the checks. The runtime cannot verify your manual acceptance or detect every physical device change.
 
-
+Enable continuous listening and ask for a long explanation. After several seconds, say “Wait, what time is it?” over the answer. Confirm the answer stops and the new request appears exactly once. Repeat without speaking, with poor speaker placement, and with the reference device disconnected. If playback is mistaken for speech, disable speech interruption and use the wake word.
 
 ## Conversational follow-up listening (2026-11-12)
 
