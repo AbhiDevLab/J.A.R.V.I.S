@@ -1,0 +1,8 @@
+J.A.R.V.I.S Android
+Local inference uses llama.cpp b9000 (MIT, see llama.cpp.txt).
+The bundled SmolLM2-135M-Instruct model by Hugging Face is distributed under Apache 2.0.
+This version is a Q4_K_M quantization by Bartowski, distributed under the same license.
+https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF
+Optional Qwen2.5-0.5B-Instruct Q4_K_M by the Qwen team is also Apache 2.0.
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+See Apache-2.0.txt for the full license.

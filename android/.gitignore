@@ -1,0 +1,12 @@
+/.gradle/
+/local.properties
+**/.cxx/
+**/build/
+*.jks
+*.keystore
+*.apk
+*.gguf
+*.aab
+*.pem
+*.key
+*.sqlite*
