@@ -17,7 +17,6 @@ android {
                 arguments '-DANDROID_STL=c++_static', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
             }
         }
-        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
     }
     externalNativeBuild {
         cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' }
@@ -32,4 +31,18 @@ android {
         release { minifyEnabled false }
     }
 }
-dependencies { testImplementation 'junit:junit:4.13.2' }
+// Prevent an IDE build from silently packaging an assistant with no local model.
+def bundled = file("src/main/assets/local.gguf")
+tasks.register("verifyBundledModel") {
+    doLast {
+        if (!bundled.isFile()) {
+            throw new GradleException("Run python prepare.py from the android directory first.")
+        }
+        def digest = java.security.MessageDigest.getInstance("SHA-256")
+        bundled.eachByte(131072) { byte[] block, int len -> digest.update(block, 0, len) }
+        if (digest.digest().encodeHex().toString() != "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d") {
+            throw new GradleException("Model verification failed. Run python prepare.py again.")
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn("verifyBundledModel") }

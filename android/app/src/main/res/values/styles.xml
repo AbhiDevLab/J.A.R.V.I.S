@@ -1,4 +1,5 @@
 <resources>
+    <string name="local_chat">Local chat</string>
     <style name="Theme.Jarvis" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#030b16</item>
         <item name="android:statusBarColor">#030b16</item>

@@ -17,10 +17,11 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Run on a clean development emulator with the matching SDK-build preview signature. */
 public final class Smoke extends Instrumentation {
     private WebView browser;
-    private boolean quick;
+    private boolean quick, local;
 
     @Override public void onCreate(Bundle options) {
         quick = options != null && "true".equals(options.getString("quick"));
+        local = options != null && "true".equals(options.getString("local"));
         start();
     }
     private WebView locate(View v) {
@@ -129,9 +130,10 @@ public final class Smoke extends Instrumentation {
         try {
             Intent i = new Intent().setClassName("dev.abhilab.jarvis", "dev.abhilab.jarvis.MainActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            if (local) i.setAction("dev.abhilab.jarvis.LOCAL");
             Activity activity = startApp(i);
             // Allow the real renderer watchdog to switch to the native UI if WebView stalls.
-            Thread.sleep(29000);
+            if (!local) Thread.sleep(29000);
             runOnMainSync(() -> browser = locate(activity.getWindow().getDecorView()));
             if (browser == null) {
                 nativeTest(activity,i);
@@ -148,8 +150,8 @@ public final class Smoke extends Instrumentation {
             progress("Battery query passed");
             ask("Remember that my name is Sam");
             expect("!busy && state.memories.some(m=>m.text==='my name is Sam')",90);
-            js("location.reload()");
-            expect("typeof loaded!=='undefined' && loaded && state.memories.some(m=>m.text==='my name is Sam')",120);
+            js("window.beforeReload=true;location.reload()");
+            expect("!window.beforeReload && typeof loaded!=='undefined' && loaded && state.memories.some(m=>m.text==='my name is Sam')",120);
             ask("What is my name?");
             expect("!busy && active().messages.at(-1).text==='Your name is Sam.'",90);
             progress("Encrypted memory reload and recall passed");

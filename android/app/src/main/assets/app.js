@@ -416,4 +416,5 @@ run(async () => {
   loaded = true;
   renderSettings();
   navigate("home");
+  await native("ready");
 });

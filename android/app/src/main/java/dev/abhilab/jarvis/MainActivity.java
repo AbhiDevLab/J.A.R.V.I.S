@@ -62,8 +62,14 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(frame);
-        if (getPreferences(MODE_PRIVATE).getBoolean("native",false)) recover();
-        else {
+        // Some WebView providers can abort the whole process before the renderer
+        // callback runs. A durable startup marker keeps the next launch usable.
+        SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        if (prefs.getBoolean("native",false) || prefs.getBoolean("openingHud",false)
+                || "dev.abhilab.jarvis.LOCAL".equals(getIntent().getAction())) {
+            recover();
+        } else {
+            prefs.edit().putBoolean("openingHud",true).commit();
             try { openHud(); }
             catch (RuntimeException | LinkageError ex) { recover(); }
         }
@@ -91,7 +97,7 @@ public final class MainActivity extends Activity {
                 });
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
-                return true;
+                return !(ROOT + "index.html").equals(r.getUrl().toString());
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest r) {
                 String url = r.getUrl().toString();
@@ -126,13 +132,14 @@ public final class MainActivity extends Activity {
         }
         voice.stop();
         cancelLocal();
-        getPreferences(MODE_PRIVATE).edit().putBoolean("native",true).apply();
+        getPreferences(MODE_PRIVATE).edit().remove("openingHud").putBoolean("native",true).apply();
         recovery = new NativeChat(this,frame);
         recovery.open();
     }
     void retryHud() {
-        getPreferences(MODE_PRIVATE).edit().remove("native").apply();
-        recreate();
+        getPreferences(MODE_PRIVATE).edit().remove("openingHud").remove("native").commit();
+        finish();
+        startActivity(new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN));
     }
     void nativeRequest(int id, String op, JSONObject args) {
         try { dispatch(id,op,args); }
@@ -149,7 +156,12 @@ public final class MainActivity extends Activity {
                     JSONObject message = new JSONObject(json);
                     id = message.getInt("id");
                     String op = message.getString("op");
-                    if ("load".equals(op)) pageReady = true;
+                    if ("ready".equals(op)) {
+                        pageReady = true;
+                        getPreferences(MODE_PRIVATE).edit().remove("openingHud").apply();
+                        answer(id,true,null);
+                        return;
+                    }
                     if (!running && !op.equals("save") && !op.equals("stop") && !op.equals("load")) {
                         answer(id, "", "Return to JARVIS to continue.");
                         return;

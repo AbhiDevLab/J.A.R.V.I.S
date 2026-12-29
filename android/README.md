@@ -14,7 +14,9 @@ The Android speech engine uses device voices. It does not require desktop Kokoro
 
 ### If Android WebView fails
 
-If the renderer fails, is missing or stalls at launch, JARVIS opens its native **Local chat** screen. It keeps the same encrypted history and explicit memories. This screen offers typed questions, a single microphone turn, battery status, basic memory and offline model answers. Tap a reply to hear it. Update Android System WebView from your phone’s normal app store, then tap **Retry HUD** for the full controls, including history management, phone actions, settings and pairing. Recovery chat always uses local inference.
+If the renderer fails, is missing or stalls during startup, JARVIS opens its native **Local chat** screen. If Android closes the whole app during WebView initialization, open JARVIS again. A saved startup marker allows the next launch to avoid that WebView. You can also long-press the launcher icon and select **Local chat** on launchers that support shortcuts.
+
+Local chat shares the encrypted conversations and notes. It offers typed questions, single-turn speech, offline model answers, battery status, time, date and confirmed phone actions. Tap a reply to hear it. **Menu** lets you reopen or delete chats, manage memories and choose speech settings. Local chat never uses the optional cloud AI providers. Update Android System WebView through your phone’s usual app store and tap **Retry HUD** for the full interface, including hands-free conversation, model import, cloud photos and PC pairing.
 
 ## Controls
 
@@ -69,6 +71,7 @@ The distributed preview uses the SDK command-line build on Linux. With the same 
 
 ```sh
 bash tools/sdk-build.sh
+python3 tools/check-package.py
 ```
 
 The output is `build/standalone/JARVIS-Android-Preview.apk`. The script generates an ignored local preview keystore, signs the APK and verifies its signature and ZIP alignment. Keep that key private. Use a separately managed release key for distribution. The source tree excludes models, credentials and generated builds.
@@ -79,6 +82,7 @@ Run these from the Android project directory. The browser tests use a simulated 
 
 ```sh
 node --test tests/brain.test.js
+bash tools/check-commands.sh
 python -m pip install -r desktop/requirements.txt playwright
 python -m playwright install chromium
 python tests/hud.py
@@ -104,4 +108,4 @@ adb install -r build/standalone/smoke/test.apk
 adb shell am instrument -w -r dev.abhilab.jarvis.smoke/.Smoke
 ```
 
-The expected result is `result=PASS` for the full HUD or `result=PASS (native recovery)` if Android WebView fails. The second result verifies only the native path. Add `-e quick true` before the component name to skip inference. See [the checkpoint](CHECKPOINT.md) for observed results and remaining physical-device checks.
+The expected result is `result=PASS` for the full HUD or `result=PASS (native recovery)` if Android WebView fails. The second result verifies only the native path. Add `-e quick true` before the component name to skip inference. Use `-e local true` to exercise the launcher shortcut explicitly. See [the checkpoint](CHECKPOINT.md) for observed results and remaining physical-device checks.

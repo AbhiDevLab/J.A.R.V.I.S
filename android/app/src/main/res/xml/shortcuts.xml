@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="local" android:icon="@drawable/reactor"
+        android:shortcutShortLabel="@string/local_chat">
+        <intent android:action="dev.abhilab.jarvis.LOCAL" android:targetPackage="dev.abhilab.jarvis"
+            android:targetClass="dev.abhilab.jarvis.MainActivity"/>
+    </shortcut>
+</shortcuts>
