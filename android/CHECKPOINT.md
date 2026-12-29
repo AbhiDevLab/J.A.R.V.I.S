@@ -34,7 +34,8 @@ The distributed preview uses an SDK command-line build. The signing key and mode
 - [x] SmolLM2 and optional Qwen2.5 checksums and host CPU JNI inference. Both models answered Paris.
 - [x] Signed package verification for the delivered copy, including embedded model, UI assets, ABI targets, 16 KB ELF segment alignment, ZIP alignment and APK v3 signature.
 - [x] Earlier Android 14 x86-64 development run with WebView 113. After the renderer failed, native chat passed the battery query, encrypted memory recall after activity restart and offline model inference. The bundled model answered Paris. An additional run with WebView 133 aborted inside the WebView library. This led to the startup marker and launcher shortcut.
-- [ ] Record the rebuilt APK test on a fresh software emulator.
+- [x] Rechecked the signed preview against the source assets, model hash and package verifier. The Android 14 software emulator repeatedly restarted its system service while Android was loading its permissions controller. JARVIS had not launched. This run gives no result for the app.
+- [ ] Finish testing the exact preview APK on Android. The Android 9 x86-64 software emulator booted and the APK installation was requested. Do not count a pending installation as a passing run.
 
 ## Resume and acceptance
 

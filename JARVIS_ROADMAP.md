@@ -578,6 +578,7 @@ This work runs in parallel with the desktop roadmap. The Windows validation item
 - [x] Verify both local model files with CPU inference on the build host. Test native and HUD commands and the simulated interface, including denied microphone access and cancelled cloud uploads.
 - [x] Test TLS pairing, rejection, idempotent sync, approval and the desktop storage adapter using isolated data.
 - [x] Check APK signatures and alignment. Install on Android 14 and verify native chat, battery, encrypted memory across restart and bundled model inference during development.
+- [ ] Repeat the standalone smoke test on the final preview APK. The earlier Android 14 pass covered the native interface during development.
 - [ ] Complete physical ARM64 checks for voice in both languages, Android action handoffs, camera, rotation, offline performance and interruption.
 - [ ] Verify the optional provider, PC LAN and live desktop database integrations with owner credentials and devices.
 

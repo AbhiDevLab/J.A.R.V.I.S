@@ -12,6 +12,18 @@ Phase 13 lives on `phase-13-android`. The phone runs its own assistant. A Window
 
 The Android speech engine uses device voices. It does not require desktop Kokoro or a Picovoice access key. Listening is foreground-only and alternates between listening and speaking. There is no always-on background wake word. Android handles microphone permission when first requested. A missing or denied service leaves typed chat available.
 
+### Try it on a phone or in Android Studio
+
+The same APK works on a 64-bit ARM phone and an x86-64 Android emulator. To check the exact download in Windows PowerShell, use the command below and compare the result with [the preview checksum](CHECKPOINT.md). Change the path if you saved the file elsewhere.
+
+```powershell
+Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\JARVIS-Android-Preview.apk"
+```
+
+- **Phone** · Download directly or transfer the APK with USB file transfer. Open it in Files, install it, then launch J.A.R.V.I.S. No USB debugging or desktop setup is needed. See [Android installation guidance](https://support.google.com/pixelphone/answer/7391672).
+- **Emulator** · In Android Studio, open Device Manager and start a 64-bit virtual device such as Pixel 7 API 34 x86-64. Wait for its home screen. [Drag the APK onto the emulator screen](https://developer.android.com/studio/run/emulator-install-add-files) and open J.A.R.V.I.S from the app drawer. You can install the preview without importing the source project.
+- **Testing** · Start with typed commands. Speech services, voice packs and camera hardware vary by emulator image. Use a phone for realistic voice and camera checks.
+
 ### If Android WebView fails
 
 If the renderer fails, is missing or stalls during startup, JARVIS opens its native **Local chat** screen. If Android closes the whole app during WebView initialization, open JARVIS again. A saved startup marker allows the next launch to avoid that WebView. You can also long-press the launcher icon and select **Local chat** on launchers that support shortcuts.
