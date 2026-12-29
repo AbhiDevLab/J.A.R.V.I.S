@@ -23,6 +23,9 @@ public final class MainActivity extends Activity {
     private static final String ROOT = "https://appassets.androidplatform.net/";
     private static final int PAIR = 51, MODEL = 52, PICK = 53, PHOTO = 54;
     private WebView web;
+    private FrameLayout frame;
+    private NativeChat recovery;
+    private boolean pageReady;
     private Voice voice;
     private Models models;
     private Actions actions;
@@ -48,11 +51,8 @@ public final class MainActivity extends Activity {
         actions = new Actions(this);
         models = new Models(getApplicationContext());
         voice = new Voice(this);
-        web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(3,11,22));
-        FrameLayout frame = new FrameLayout(this);
+        frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.rgb(3,11,22));
-        frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
         if (Build.VERSION.SDK_INT >= 30) {
             frame.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
@@ -62,6 +62,17 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(frame);
+        if (getPreferences(MODE_PRIVATE).getBoolean("native",false)) recover();
+        else {
+            try { openHud(); }
+            catch (RuntimeException | LinkageError ex) { recover(); }
+        }
+    }
+
+    private void openHud() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.rgb(3,11,22));
+        frame.addView(web, new FrameLayout.LayoutParams(-1, -1));
         WebSettings options = web.getSettings();
         options.setJavaScriptEnabled(true);
         options.setAllowContentAccess(false);
@@ -70,6 +81,15 @@ public final class MainActivity extends Activity {
         options.setBlockNetworkLoads(true);
         options.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebViewClient(new WebViewClient() {
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == web && !isDestroyed()) recover();
+                return true;
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) frame.post(() -> {
+                    if (web == view && !isDestroyed()) recover();
+                });
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
                 return true;
             }
@@ -91,6 +111,32 @@ public final class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Bridge(), "Phone");
         web.loadUrl(ROOT + "index.html");
+        frame.postDelayed(() -> {
+            if (!pageReady && web != null && !isDestroyed() && !isFinishing()) recover();
+        }, 25000);
+    }
+
+    private void recover() {
+        if (recovery != null) return;
+        WebView old = web;
+        web = null;
+        if (old != null) {
+            frame.removeView(old);
+            old.destroy();
+        }
+        voice.stop();
+        cancelLocal();
+        getPreferences(MODE_PRIVATE).edit().putBoolean("native",true).apply();
+        recovery = new NativeChat(this,frame);
+        recovery.open();
+    }
+    void retryHud() {
+        getPreferences(MODE_PRIVATE).edit().remove("native").apply();
+        recreate();
+    }
+    void nativeRequest(int id, String op, JSONObject args) {
+        try { dispatch(id,op,args); }
+        catch (Exception e) { answer(id,"","Couldn’t complete this request."); }
     }
 
     private final class Bridge {
@@ -103,6 +149,7 @@ public final class MainActivity extends Activity {
                     JSONObject message = new JSONObject(json);
                     id = message.getInt("id");
                     String op = message.getString("op");
+                    if ("load".equals(op)) pageReady = true;
                     if (!running && !op.equals("save") && !op.equals("stop") && !op.equals("load")) {
                         answer(id, "", "Return to JARVIS to continue.");
                         return;
@@ -125,6 +172,12 @@ public final class MainActivity extends Activity {
     }
 
     void answer(int id, Object value, String error) {
+        if (id < 0) {
+            runOnUiThread(() -> {
+                if (recovery != null && !isDestroyed() && !isFinishing()) recovery.answer(id,value,error);
+            });
+            return;
+        }
         try {
             event("answer", new JSONObject().put("id", id).put("value", value).put("error", error));
         } catch (JSONException ignored) {}

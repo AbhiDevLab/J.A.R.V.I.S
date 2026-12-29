@@ -18,6 +18,8 @@ window.Phone = {send(raw) {
     if (op === 'action') value = 'Cancelled.';
     if (op === 'battery') value = 'Battery is at 78%.';
     if (op === 'listen') error = 'Microphone permission denied';
+    if (op === 'cloud') error = 'Cancelled';
+    if (op === 'status') value = {large:false, provider:"Test", model:"fake"};
     setTimeout(() => {
       const msg = JSON.stringify({type:'answer',value:{id,value,error}});
       receive(btoa(unescape(encodeURIComponent(msg))));
@@ -82,6 +84,16 @@ def run(browser):
     expect(el("#facts")).to_contain_text("No saved notes")
     el("[data-tab=settings]").click()
     expect(el("#cloud")).to_be_disabled()
+    el("#provider").click()
+    expect(el("#cloud")).to_be_enabled()
+    el("#cloud").check()
+    el("[data-tab=home]").click()
+    el("#prompt").fill("Do not upload me")
+    el("#send").click()
+    expect(el("#prompt")).to_have_value("Do not upload me")
+    expect(el("#transcript")).not_to_contain_text("Do not upload me")
+    assert page.evaluate("calls.filter(c => c === 'cloud').length") == 1
+    el("[data-tab=settings]").click()
     el("#erase").click()
     el("#options button").click()
     el("[data-tab=home]").click()
