@@ -1,6 +1,6 @@
 # J.A.R.V.I.S Development Roadmap
 
-> **Branch:** `test-jarvis`
+> **Android branch** · `phase-13-android`, based on `test-jarvis` at `a6ba3ba`
 >
 > This is the authoritative development checklist for the current J.A.R.V.I.S roadmap.
 >
@@ -559,6 +559,32 @@ Checklist:
 
 ---
 
+# Phase 13 — Standalone Android J.A.R.V.I.S
+
+This work runs in parallel with the desktop roadmap. The Windows validation items above keep their original status. The phone works independently and offers an optional connection to a PC.
+
+## Implementation
+
+- [x] **13.1 · Mobile interface** — Android app, responsive local HUD, chat history, memory, Settings, stop controls, native chat and a launcher shortcut.
+- [x] **13.2 · PC pairing** — Optional LAN companion with per-session credentials, TLS, expiry, unpair and confirmation on both devices. Only three fixed Windows app launches are offered.
+- [x] **13.3 · Voice** — English and Hindi speech-service selection, microphone permission handling, single-turn and foreground hands-free input, offline voice playback and adjustable speed.
+- [x] **13.4 · Conversations and memory** — Android Keystore encrypted storage, local history search, explicit notes, manual PC sync and an opt-in desktop data adapter.
+- [x] **13.5 · Phone automation** — Direct commands for battery, clock, alarms, timers, camera, Settings, apps, maps, search and the dialer. External actions require review.
+- [x] **13.6 · Independent AI** — Bundled CPU model, optional verified larger model, recent chat context, deterministic local commands and optional confirmed cloud chat or photo questions.
+- [x] **13.7 · Preview packaging** — Signed ARM64 and x86-64 APK for Android 9+, model preparation, SDK build, Android instrumentation and [installation guide](android/README.md).
+
+## Validation
+
+- [x] Verify both local model files with CPU inference on the build host. Test native and HUD commands and the simulated interface, including denied microphone access and cancelled cloud uploads.
+- [x] Test TLS pairing, rejection, idempotent sync, approval and the desktop storage adapter using isolated data.
+- [x] Check APK signatures and alignment. Install on Android 14 and verify native chat, battery, encrypted memory across restart and bundled model inference during development.
+- [ ] Complete physical ARM64 checks for voice in both languages, Android action handoffs, camera, rotation, offline performance and interruption.
+- [ ] Verify the optional provider, PC LAN and live desktop database integrations with owner credentials and devices.
+
+**Phase status** · Signed Android preview. See [the checkpoint](android/CHECKPOINT.md) for test scope and release limitations.
+
+---
+
 # Current Roadmap Position
 
 ```
@@ -602,6 +628,9 @@ PHASE 11
         ↓
 PHASE 12
   ⏳ Production / Release
+
+PHASE 13 · Separate Android branch
+  🟡 Standalone Android preview — physical-device validation open
 ```
 
 ## Roadmap Rules

@@ -8,7 +8,11 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 
 > **Stable/default branch:** `master`  
 > **Active development branch:** `test-jarvis`  
-> **Development status · 28 December 2026**
+> **Android development** · `phase-13-android`
+>
+> **Development status · 29 December 2026**
+>
+> [**Phase 13 · Standalone Android app**](android/README.md) runs local AI on a 64-bit Android 9+ device without a PC, ADB or API key. See [installation](android/README.md#install-and-try-it) and [test evidence](android/CHECKPOINT.md). External phone actions and uploads require confirmation.
 >
 > Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 provider configuration is still planned.
 >
@@ -877,7 +881,7 @@ This avoids using the entire application as the only test harness.
 
 The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, automated tests and live verification separately.
 
-| Phase | Focus | Status on `test-jarvis` |
+| Phase | Focus | Status |
 | --- | --- | --- |
 | 6 | Conversational system | ✅ Complete |
 | 7 | Desktop automation | ✅ Secure automation, application control and filesystem automation complete |
@@ -885,7 +889,8 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 | 9 | Advanced voice and vision | 🟡 Implemented and regression-tested. Live hardware and vision-model checks remain open |
 | 10 | AI provider and model configuration | Planned |
 | 11 | UI and experience polish | 🟡 [Implementation complete](docs/phase-11-ui.md). Live Windows walkthrough deferred |
-| 12 | Production and release | Planned |
+| 12 | Desktop production and release | Planned |
+| 13 | [Standalone Android JARVIS](android/README.md) | Signed preview on `phase-13-android`. Physical-device and live integration checks remain open |
 
 ### Phase 9 progress
 
@@ -978,7 +983,7 @@ This allows the system to use LLMs for **language understanding without allowing
 
 - Windows-focused implementation.
 - Some automation depends on installed applications and local paths.
-- Android functionality requires ADB and a configured device.
+- Desktop control of Android requires ADB and a configured device. The standalone app runs independently.
 - Google STT fallback requires internet access.
 - OmniRoute must be available for conversational LLM functionality.
 - Current LLM requests are non-streaming.
