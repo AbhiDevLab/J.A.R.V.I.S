@@ -27,7 +27,8 @@ public final class MainActivity extends Activity {
     private Models models;
     private Actions actions;
     private Vault vault;
-    private boolean running;
+    private volatile boolean running;
+    private volatile int localRequest;
     private int picker;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final ExecutorService ai = Executors.newSingleThreadExecutor();
@@ -96,7 +97,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void send(String json) {
             if (json == null || json.length() > 8000000) return;
             runOnUiThread(() -> {
-                if (web == null || !web.getUrl().equals(ROOT + "index.html")) return;
+                if (web == null || !(ROOT + "index.html").equals(web.getUrl())) return;
                 int id = 0;
                 try {
                     JSONObject message = new JSONObject(json);
@@ -157,6 +158,7 @@ public final class MainActivity extends Activity {
                 });
                 break;
             case "local":
+                localRequest = id;
                 task(ai,id,"Local model unavailable. Check free storage and try again.", () -> {
                     StringBuilder context = new StringBuilder();
                     JSONArray messages = args.getJSONArray("history");
@@ -165,12 +167,14 @@ public final class MainActivity extends Activity {
                         String role = turn.optString("role").equals("user") ? "user" : "assistant";
                         context.append(LocalModel.turn(role, turn.getString("text")));
                     }
-                    return LocalModel.reply(models.active(), context.toString(), args.optString("facts"), text);
+                    File weights = models.active();
+                    if (localRequest != id) throw new InterruptedException();
+                    return LocalModel.reply(weights, context.toString(), args.optString("facts"), text);
                 });
                 break;
             case "stop":
                 voice.stop();
-                try { LocalModel.stop(); } catch (LinkageError ignored) {}
+                cancelLocal();
                 answer(id,true,null);
                 break;
             case "listen": voice.listen(id, args.optString("lang"), args.optBoolean("system")); break;
@@ -336,7 +340,13 @@ public final class MainActivity extends Activity {
             if (!"true".equals(result)) moveTaskToBack(true);
         });
     }
+    private void cancelLocal() {
+        if (localRequest == 0) return;
+        localRequest = 0;
+        try { LocalModel.stop(); } catch (LinkageError ignored) {}
+    }
     @Override protected void onDestroy() {
+        cancelLocal();
         if (voice != null) voice.release();
         if (web != null) {
             web.removeJavascriptInterface("Phone");

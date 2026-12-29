@@ -6,7 +6,15 @@ function native(op, args = {}) {
   return new Promise((resolve, reject) => {
     const id = ++sequence;
     requests.set(id, {resolve,reject});
-    try { window.Phone.send(JSON.stringify({id,op,args})); }
+    try {
+      const payload = JSON.stringify({id,op,args});
+      if (payload.length > 8000000) {
+        requests.delete(id);
+        reject(Error("Too much data for one request. Try a smaller photo or fewer messages."));
+        return;
+      }
+      window.Phone.send(payload);
+    }
     catch (_) { requests.delete(id); reject(Error("Android services unavailable.")); }
   });
 }
@@ -53,7 +61,7 @@ const button = (text, callback) => {
 };
 let loaded = false, hands = false, busy = "", tab = "home", revision = 0, info = {}, image = "";
 let state = {chats:[],memories:[],active:"",lang:"en",read:false,rate:"0.96",cloud:false,system:false};
-let toastTimer, modelBusy = false;
+let toastTimer, modelBusy = false, syncing = false;
 const active = () => state.chats.find(c => c.id === state.active);
 const time = ms => new Date(ms).toLocaleString(undefined,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 
@@ -74,6 +82,7 @@ async function run(work) {
 }
 function save() {
   if (!loaded) return Promise.reject(Error("Storage unavailable. Reopen the app."));
+  Brain.bound(state);
   return native("save",{state});
 }
 function sheet(title, body, actions) {
@@ -247,6 +256,7 @@ function speak(text) {
 }
 async function submit(text, rev) {
   if (!text || !loaded) return;
+  text = text.slice(0,1800);
   const photo = image;
   image = "";
   let chat = active();
@@ -262,6 +272,11 @@ async function submit(text, rev) {
   try { response = await resolveRequest(text,history,photo); }
   catch (error) {
     if (rev === revision) {
+      // A declined upload must not become context sent with the next question.
+      chat.messages.pop();
+      if (!chat.messages.length) state.active = "";
+      renderMessages();
+      await save();
       if (!$("prompt").value) $("prompt").value = text;
       if (photo) image = photo;
       renderControls();
@@ -360,7 +375,9 @@ for (const k of ["pair","forgetPC","model","removeModel","provider","forgetProvi
   });
 }
 $("sync").onclick = () => run(async () => {
-  $("sync").disabled = true;
+  if (syncing) return;
+  syncing = true;
+  $("erase").disabled = $("forgetPC").disabled = $("sync").disabled = true;
   try {
     const chats = state.chats.slice(0,20).map(c=>({id:c.id,messages:c.messages.slice(-40)}));
     const result = await native("desktop",{op:"sync",chats,memories:state.memories.slice(0,50)});
@@ -368,7 +385,7 @@ $("sync").onclick = () => run(async () => {
     Brain.merge(state,result);
     await save(); navigate(tab);
     notice("Synced with your PC");
-  } finally { $("sync").disabled = false; }
+  } finally { syncing = false; $("erase").disabled = $("forgetPC").disabled = $("sync").disabled = false; }
 });
 $("license").onclick = () => run(async () => sheet("Notices",await native("license"),{}));
 $("erase").onclick = () => sheet("Clear local history?","Delete all chats and saved memories on this phone?",{

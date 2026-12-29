@@ -100,7 +100,7 @@ const Brain = (() => {
       for (const m of item.messages.slice(-80)) {
         if (!valid(m.id) || known.has(m.id) || typeof m.text !== "string" || !["user","assistant"].includes(m.role)) continue;
         known.add(m.id);
-        chat.messages.push({id:m.id,role:m.role,text:m.text.slice(0,4000),time:Number(m.time)||Date.now()});
+        chat.messages.push({id:m.id,role:m.role,text:m.text.slice(0,4000),time:Number(m.time)>0 && Number(m.time)<1e14 ? Number(m.time) : Date.now()});
       }
       chat.messages.sort((a,b)=>a.time-b.time);
       chat.messages = chat.messages.slice(-100);
@@ -112,6 +112,24 @@ const Brain = (() => {
     state.chats = state.chats.filter(c => c.messages.length).slice(0,40);
     state.memories = state.memories.slice(0,100);
   }
-  return {route, calculate, merge};
+  // Keep the encrypted snapshot small enough for a single bridge call on low-memory phones.
+  // Retain whole recent messages and always protect the active conversation.
+  function bound(state) {
+    let remaining = 1500000;
+    const ordered = state.chats.slice().sort((a,b) =>
+      Number(b.id === state.active) - Number(a.id === state.active));
+    for (const chat of ordered) {
+      let i = chat.messages.length;
+      while (i > 0) {
+        const cost = JSON.stringify(chat.messages[i - 1]).length + 1;
+        if (remaining < cost) break;
+        remaining -= cost;
+        i--;
+      }
+      if (i) chat.messages = chat.messages.slice(i);
+    }
+    state.chats = state.chats.filter(c=>c.messages.length);
+  }
+  return {route, calculate, merge, bound};
 })();
 if (typeof module !== "undefined") module.exports = Brain;

@@ -109,11 +109,15 @@
     ctx.restore();
   }
 
+  let slowFrames = 0;
   function tick(now) {
     if (now - last >= 1000 / 24 - 1) {
       time += Math.min(now - last, 64);
+      slowFrames = now - last > 160 ? slowFrames + 1 : 0;
       last = now;
       draw();
+      // Leave a static dial on devices unable to sustain even six frames per second.
+      if (slowFrames >= 3) return;
     }
     frame = requestAnimationFrame(tick);
   }

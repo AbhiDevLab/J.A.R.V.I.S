@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.abhilab.jarvis.smoke">
+    <application android:label="Jarvis preview test"/>
+    <instrumentation android:name=".Smoke" android:targetPackage="dev.abhilab.jarvis"/>
+</manifest>

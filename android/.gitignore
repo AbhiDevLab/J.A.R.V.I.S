@@ -10,3 +10,7 @@
 *.pem
 *.key
 *.sqlite*
+
+# Keep mobile regression tests even when the parent project ignores tests/.
+!/tests/
+__pycache__/
