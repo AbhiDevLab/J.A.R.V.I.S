@@ -1,4 +1,5 @@
 {
   "voice_enabled": true,
-  "response_language": "auto"
+  "response_language": "auto",
+  "continuous_listening": false
 }
