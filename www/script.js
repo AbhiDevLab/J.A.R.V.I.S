@@ -56,7 +56,13 @@
         Math.sin(angle * 3 + lat * 5), Math.cos(angle * 3 + lat * 5)]);
     }
   }
+  const workspace = document.getElementById("Desktop");
+  let aperture = 0;
   function draw() {
+    const mode = workspace.dataset.voice;
+    const open = mode === "listen" || mode === "think";
+    aperture += ((open ? 1 : 0) - aperture) * (reduced.matches ? 1 : .14);
+    const pulse = mode === "speak" ? 1 + .07 * Math.sin(time * .007) : 1;
     const t = time * 0.001;
     ctx.clearRect(-270, -270, size, size);
     ctx.drawImage(ring, -270, -270, size, size);
@@ -83,17 +89,24 @@
     const sx = Math.sin(t * 0.37) * 0.32, cx = Math.sqrt(1 - sx * sx);
     const wave = Math.sin(t * 0.9), phase = Math.cos(t * 0.9);
     ctx.fillStyle = "#36b8ff";
-    for (const [x, y, z, a, b] of points) {
+    const small = canvas.width < 260;
+    for (let n=0; n<points.length; n+=small ? 5 : 1) {
+      const [x, y, z, a, b] = points[n];
       const depth = x * sy + z * cy;
       const dy = y + (a * phase + b * wave) * 15;
       const dz = depth * cx - dy * sx;
       const k = 720 / (740 - dz);
       ctx.globalAlpha = dz < 0 ? 0.17 : 0.77 - dz / 440;
-      ctx.fillRect((x * cy - z * sy) * k, (dy * cx + depth * sx) * k, 1.55 * k, 1.55 * k);
+      const px = (x * cy - z * sy) * k, py = (dy * cx + depth * sx) * k;
+      const ringRadius = 135 + 19*a + 16*b + 15*Math.sin(7*a + t*2.8);
+      const scale = pulse * (1 + (ringRadius / (Math.sqrt(px*px + py*py) || 1) - 1) * aperture);
+      const width = (small ? 3.8 : 1.55) * k;
+      ctx.fillRect(px*scale, py*scale, width, width);
     }
     // Several interference bands intersect around the core.
-    ctx.globalAlpha = 1;
-    for (let n = 0; n < 42; n++) {
+    ctx.globalAlpha = 1 - aperture * .82;
+    ctx.scale(pulse,pulse);
+    for (let n = 0; n < 42; n+=small ? 5 : 1) {
       const p = n / 41;
       ctx.beginPath();
       for (let j = 0; j <= 180; j++) {
@@ -137,6 +150,7 @@
     visible = entry.isIntersecting;
     sync();
   }).observe(canvas);
+  new MutationObserver(sync).observe(workspace, { attributes:true, attributeFilter:["data-voice"] });
   const dialogs = new MutationObserver(sync);
   document.querySelectorAll("dialog").forEach(dialog =>
     dialogs.observe(dialog, { attributes: true, attributeFilter: ["open"] }));

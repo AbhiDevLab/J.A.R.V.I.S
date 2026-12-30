@@ -20,12 +20,15 @@ function announce(message) {
   byId("Announcements").textContent = message;
 }
 function statusText(message, busy = false) {
+  desktop.dataset.voice = /^Listening/i.test(message) ? "listen" :
+    /^(Reading|Speaking)/i.test(message) ? "speak" : busy ? "think" : "idle";
   const label = byId("SystemStatus");
   if (label.textContent !== message) label.textContent = message;
   label.classList.toggle("busy", busy);
 }
 function syncControls() {
   const blocked = state.sending || state.switching;
+  briefing.sync();
   for (const form of document.querySelectorAll(".composer")) {
     const typing = Boolean(form.querySelector("input").value.trim());
     const mic = form.querySelector(".microphone");
@@ -142,7 +145,7 @@ function ShowSiriWave() {
   if (desktop.hidden) return;
   progress("Listening…");
   statusText("Listening", true);
-  if (viewer.hidden) showRequest();
+  if (viewer.hidden && !briefing.open) showRequest();
 }
 function DisplayMessage(message) {
   const label = String(message || "").trim();
@@ -161,7 +164,7 @@ function DisplayMessage(message) {
     // answer readable until a real transcript arrives.
     if (state.continuous && /^listening$/i.test(name)) progress("");
     else progress(name + "…");
-    if (!state.continuous && viewer.hidden && response.hidden) showRequest();
+    if (!state.continuous && viewer.hidden && response.hidden && !briefing.open) showRequest();
   } else {
     announce(label);
     if (response.hidden) progress(label);
@@ -174,6 +177,7 @@ function animateRecognizedQuery(message) {
 }
 function senderText(message, timestamp) {
   if (desktop.hidden) return;
+  hideBriefing();
   statusText("Thinking", true);
   if (viewer.hidden) {
     showRequest();
@@ -191,12 +195,14 @@ function assistantResponse(message, timestamp) {
     return;
   }
   progress("");
+  hideBriefing();
   statusText("Response ready");
   if (!viewer.hidden) {
     appendMessage("assistant", message, timestamp);
     return;
   }
   if (byId("SiriWave").hidden) showRequest();
+  byId("Oval").prepend(byId("JarvisHood"));
   $("#SiriWave .siri-message").hide();
   $("#SiriWave #siri-container").hide();
   const body = byId("HoodResponseBody");
@@ -220,7 +226,7 @@ function ShowHood() {
   if (desktop.hidden) return;
   progress("");
   statusText(state.continuous ? "Listening" : "Ready", state.continuous);
-  if (viewer.hidden && response.hidden) showHome();
+  if (viewer.hidden && response.hidden && !briefing.open) showHome();
 }
 function setContinuousListeningStatus(active, message) {
   const listening = !!active;

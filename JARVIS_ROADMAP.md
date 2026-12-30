@@ -513,7 +513,7 @@ Planned checklist:
 
 # Phase 11 — UI / Experience Polish
 
-The [desktop interface guide](docs/phase-11-ui.md) covers controls, automated checks and the deferred Windows walkthrough.
+The [desktop interface guide](docs/phase-11-ui.md) covers controls, automated checks and the deferred Windows walkthrough. The [visual briefing guide](docs/desktop-briefings.md) describes the optional desktop presentation mode and two example conversations.
 
 - [x] Smoother animations with a frame-paced particle orb and voice waveform
 - [x] Better transitions between sign-in, requests, replies and conversation panels
@@ -523,6 +523,9 @@ The [desktop interface guide](docs/phase-11-ui.md) covers controls, automated ch
 - [x] Performance optimization through paused offscreen animation, bounded resolution and local assets
 - [x] Accessibility support for keyboard navigation, focus, announcements and reduced motion
 - [x] Polished error states for unavailable history, settings, voice and desktop connections
+- [x] Add opt-in desktop visual briefings with a responsive orb, full-screen and ultrawide layouts, source links, narrated cards, image follow-ups, dated reporting, Stop and spoken dismissal
+- [x] Exercise desktop briefing routing, permission priority, real Eel delivery, late audio cancellation, source outages and responsive layouts with isolated fixtures. The full suite passed 415 tests and both browser checks on 30 December 2026
+- [ ] Verify [live voice briefings](docs/desktop-briefings.md#validation) with the owner’s Windows microphone, speakers, network and display
 - [ ] Complete the [live Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) and record the final checkpoint
 
 **Phase status** 🟡 Implementation complete. Automated regression and simulated browser checks passed. Live validation is deferred.

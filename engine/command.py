@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import speech_recognition as sr
 import eel
 
-from engine import duplex, vision
+from engine import duplex, vision, briefings, briefing_session
 from engine.wake_word import (
     should_pause_hotword as _should_pause_hotword,
     route_hotword_activation as _route_hotword_activation,
@@ -58,6 +58,7 @@ from engine.automation import (
 )
 
 conversation_manager = get_conversation_manager()
+_presentation = briefing_session.Presentation()
 
 # Continuous STT and Porcupine share the microphone by alternating ownership:
 # STT marks mic_busy_event during capture; Porcupine is allowed to listen only
@@ -270,6 +271,7 @@ def set_assistant_ready(ready=True):
             _ready_event.clear()
 
     if not _assistant_ready:
+        _presentation.clear()
         setContinuousListening(False)
         return {"success": True, "enabled": False}
 
@@ -331,6 +333,9 @@ def setContinuousListening(enabled):
         }
 
     _continuous_listening_event.clear()
+    current = _presentation.active
+    if current:
+        current.silence.set()
     while True:
         try:
             _continuous_input_queue.get_nowait()
@@ -357,6 +362,18 @@ def setContinuousListening(enabled):
 
 
 @eel.expose
+def briefingImage(uid, slot):
+    if not _assistant_ready or not load_settings().get("online_briefings"):
+        return ""
+    return _presentation.image(uid, slot)
+
+
+@eel.expose
+def controlBriefing(uid, close=False):
+    return _assistant_ready and _presentation.control(uid, close is True)
+
+
+@eel.expose
 def getSettings():
     """Return persistent JARVIS user settings."""
     try:
@@ -376,7 +393,12 @@ def saveSettings(settings):
                 "settings": load_settings(),
             }
 
+        if settings.get("online_briefings") is True and not _assistant_ready:
+            return {"success": False, "settings": load_settings()}
         saved = update_settings(settings, strict=True)
+        if "online_briefings" in settings and not saved["online_briefings"]:
+            _presentation.clear()
+            _safe_display("hideBriefing")
 
         runtime_state = None
         if "continuous_listening" in settings and _assistant_ready:
@@ -453,6 +475,7 @@ def loadConversation(conversation_id):
         # Pending selections/clarifications belong to the previous live turn,
         # not to a conversation loaded from history.
         get_interaction_state().clear()
+        _presentation.clear()
 
         messages = []
 
@@ -511,6 +534,7 @@ def startNewConversation():
             conversation_manager.start_new_conversation()
         )
         get_interaction_state().clear()
+        _presentation.clear()
 
         return {
             "success": True,
@@ -581,6 +605,8 @@ def speak(
     display=True,
     language=None,
     respect_voice_setting=False,
+    briefing_stop=None,
+    briefing_started=None,
 ):
     """Speak text through TTS when voice responses are enabled."""
     if display:
@@ -611,12 +637,19 @@ def speak(
                 _speaking_event, _interrupt_event, _mic_busy_event,
                 _hotword_paused_event, _continuous_listening_event, _microphone_lock,
             )
+        output = window or _speaking_event
+        interrupt = _interrupt_event
+        if briefing_stop is not None:
+            interrupt = briefing_session.Interrupt(interrupt, briefing_stop)
+            output = briefing_session.Playback(output, briefing_started)
         interrupted = _tts_speak(
             text,
             language=language,
-            interrupt_event=_interrupt_event,
-            speaking_event=window or _speaking_event,
+            interrupt_event=interrupt,
+            speaking_event=output,
         )
+        if briefing_stop is not None and briefing_stop.is_set():
+            return True
         if interrupted and window is not None:
             reply = window.reply(text)
             if reply is not None and _continuous_listening_event.is_set():
@@ -625,6 +658,8 @@ def speak(
     except Exception as exc:
         # Keep the already-rendered text answer usable when the audio device
         # or TTS engine fails. A voice failure must not discard the response.
+        if briefing_stop is not None:
+            briefing_stop.set()
         print(f"TTS failure: {type(exc).__name__}")
         _safe_display(
             "DisplayMessage",
@@ -959,6 +994,7 @@ def _run_command(message, voice_input, detected_language):
     # listens for the next query and continues without another activation.
     followup_turns = 0
     maximum_automatic_followups = 3
+    briefing_turns = 0
 
     def continue_with_pending_reply() -> bool:
         """Capture a bounded answer and continue this same command pipeline."""
@@ -1031,6 +1067,7 @@ def _run_command(message, voice_input, detected_language):
             # response, or implicit retry cannot silently request a capture.
             sources = vision.requested_sources(raw_transcript)
             if sources:
+                _presentation.clear()
                 preference = load_settings().get("response_language", "auto")
                 language = preference if preference in {"en", "hi"} else query_language
                 answer = vision.handle_question(
@@ -1041,6 +1078,51 @@ def _run_command(message, voice_input, detected_language):
                 _safe_display("receiverText", answer)
                 speak(answer, display=False, language=language, respect_voice_setting=True)
                 break
+
+            # Briefings use the original utterance only. A pending permission,
+            # file selection or retry always keeps precedence over short replies.
+            pending = get_interaction_state()
+            request = None
+            if (_assistant_ready and not pending.has_state() and retry_resolution is None
+                    and raw_transcript == str(query).strip()):
+                prefs = load_settings()
+                online = prefs.get("online_briefings") is True
+                current = _presentation.active
+                request = briefings.interpret(raw_transcript, current.board if current else None, online)
+            if request:
+                result = "success"
+                if request.kind == "dismiss":
+                    _presentation.clear()
+                    if _continuous_listening_event.is_set():
+                        setContinuousListening(False)
+                        update_settings({"continuous_listening": False})
+                    _safe_display("hideBriefing")
+                    _safe_display("briefingGreeting", "Standing by.")
+                    speak("Standing by, sir.", display=False, language="en", respect_voice_setting=True)
+                elif request.kind == "greet":
+                    _safe_display("briefingGreeting", "For you, sir. Always.")
+                    speak("For you, sir. Always.", display=False, language="en", respect_voice_setting=True)
+                elif not online:
+                    speak("Enable online briefings in Settings to look up public topics and images.",
+                          language="en", respect_voice_setting=True)
+                else:
+                    read = prefs.get("voice_enabled", True) and _environment_flag("JARVIS_TTS_ENABLED")
+                    result = _presentation.run(request, _safe_display, speak, read,
+                                               threading.current_thread() is _continuous_thread)
+                record_interaction_trace(
+                    trace_id, "turn_completed", route="conversation", outcome=result,
+                    latency_ms=(time.perf_counter() - trace_started_at) * 1000.0,
+                )
+                if (online and is_voice_input and request.kind != "dismiss"
+                        and result in {"success", "interrupted"} and briefing_turns < 5
+                        and threading.current_thread() is not _continuous_thread):
+                    reply = _presentation.capture_reply(_capture_pending_voice_reply)
+                    if reply and _assistant_ready and not _is_stop_listening_request(reply[0]):
+                        query, query_language = reply
+                        briefing_turns += 1
+                        continue
+                break
+            _presentation.clear()
 
             # A clear rejection cancels only the outstanding confirmation.
             # It is handled before interpretation so "no" cannot become an

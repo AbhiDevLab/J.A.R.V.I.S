@@ -1,6 +1,8 @@
 # Phase 11 desktop interface
 
-All eight interface changes are implemented on `test-jarvis`. The Windows walkthrough below is still open.
+The [desktop visual briefings](desktop-briefings.md) extend the HUD with illustrated answers, contextual voice follow-ups and source links.
+
+All eight original interface changes are implemented on `test-jarvis`. The Windows walkthrough below is still open.
 
 ![JARVIS home screen with the animated orb, three draft shortcuts and the voice controls](phase-11-hud.jpg)
 

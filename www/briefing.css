@@ -1,0 +1,120 @@
+/* Wide presentation mode shares the desktop composer and original particle canvas. */
+#BriefHelp { border:1px solid #284760; border-radius:24px; color:#b6eaff; padding-inline:15px }
+#BriefHelp svg { width:18px }
+#BriefExamples { display:grid; gap:10px; margin:20px 0 }
+#BriefExamples button { justify-content:start; text-align:left; padding:12px 16px; border-color:#244564; background:#0e2034 }
+#BriefExamples button:hover { border-color:var(--cyan) }
+#Desktop[data-voice=listen] #JarvisHood::before { background:radial-gradient(circle,#031023 18%,#1897ff5c 28%,transparent 57%) }
+#Desktop[data-voice=speak] #JarvisHood { filter:brightness(1.22) }
+#Desktop.presenting { background:radial-gradient(ellipse at 25% 45%,#082138b5,transparent 64%),#020914b3 }
+.presenting .bar { padding-block:clamp(8px,1.6vh,24px) }
+.presenting .workspace > section:not(#Briefing),.presenting .hints { display:none }
+.presenting footer { padding-block:clamp(10px,2.2vh,24px); width:min(78%,820px) }
+#Briefing { display:flex; flex-direction:column; width:min(93%,2120px); padding:0 4px 4px; margin:auto; overflow:auto }
+.briefToolbar,.briefRail,.briefCaption,#BriefChoices { display:flex; align-items:center; gap:10px }
+.briefToolbar { padding:4px 0 clamp(12px,2.2vh,26px) }
+.briefToolbar button { color:#9dc7dd; border:1px solid #294056; background:#0b1c30 }
+.briefHead { min-width:0; margin-right:auto }
+.briefLabel { color:#76dbff; font:600 .69rem/1.5 Consolas,monospace; text-transform:uppercase; letter-spacing:.16em }
+#BriefKind::before { content:""; display:inline-block; height:7px; width:7px; margin-right:10px; background:#76ffdf; box-shadow:0 0 10px #19e3cb }
+#BriefSubject { font-size:clamp(1.7rem,3.3vw,3.8rem); line-height:1.15; letter-spacing:-.04em; font-weight:460; margin:4px 0 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#BriefPending { margin:auto; color:#97d8f6; font-size:1.3rem; animation:breathe 1s ease-in-out infinite alternate }
+#BriefGrid { flex:1; min-height:260px; display:grid; grid-template-columns:minmax(0,1.17fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:clamp(15px,2.8vw,58px) }
+#BriefGrid.textOnly { grid-template-columns:minmax(0,1fr); width:min(950px,100%); align-self:center }
+#BriefGrid.textOnly #BriefMedia { display:none }
+#BriefMedia { min-width:0; display:grid; grid-template-rows:minmax(0,1fr) 38px clamp(74px,12vh,158px); animation:enter .46s var(--ease) }
+.briefScreen { position:relative; isolation:isolate; border:1px solid #285978; border-radius:7px; overflow:hidden; display:grid; place-items:center; background:radial-gradient(ellipse at center,#12374d,#041220 79%) }
+.briefScreen:before,.briefScreen:after { position:absolute; content:""; height:28px; width:30px; z-index:2; pointer-events:none; border:solid #8ceaff; filter:drop-shadow(0 0 5px #18a3ff70) }
+.briefScreen:before { top:12px; left:12px; border-width:2px 0 0 2px }
+.briefScreen:after { bottom:12px; right:12px; border-width:0 2px 2px 0 }
+#BriefImageState { color:#8acfe8 }
+#BriefExpand { position:absolute; inset:0; cursor:zoom-in; min-height:0; padding:0; width:100%; height:100%; border:0; border-radius:0; overflow:hidden }
+#BriefExpand:focus-visible { outline-offset:-4px }
+#BriefAura { position:absolute; width:110%; height:110%; object-fit:cover; filter:blur(22px) brightness(.33) saturate(.8); opacity:.68 }
+#BriefPicture { width:100%; height:100%; object-fit:contain; position:absolute }
+#BriefFigure { position:absolute; z-index:1; bottom:6%; left:4%; max-width:91%; padding:8px 18px; border-left:3px solid #71edff; background:#02101de8; color:#d6fbff; font:500 clamp(1.6rem,3.8vw,5rem)/1.14 "Segoe UI",sans-serif; letter-spacing:-.04em; font-variant-numeric:tabular-nums; box-shadow:0 10px 40px #01060ea8; overflow-wrap:anywhere; pointer-events:none }
+.briefCaption { color:#a6c1d8; font-size:.85rem; justify-content:space-between }
+#BriefCaption { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#BriefCredit { flex:none }
+#Briefing a { text-decoration:none; color:#8edbff; font-size:.81rem }
+#Briefing a:hover { text-decoration:underline; text-underline-offset:4px }
+#BriefThumbs { display:flex; gap:clamp(5px,1vw,18px) }
+#BriefThumbs button { overflow:hidden; flex:1; min-width:0; min-height:0; padding:0; border:1px solid #2c5672; border-radius:6px; background:#0a2134; color:#7ba7c5; opacity:.76; position:relative }
+#BriefThumbs button:is([aria-pressed=true],:hover) { border-color:#6ce1ff; box-shadow:0 0 0 1px #6ce1ff,0 0 15px #16aef633; opacity:1 }
+#BriefThumbs img { width:100%; height:100%; object-fit:cover; position:absolute; inset:0 }
+#BriefStack { display:flex; flex-direction:column; gap:12px; min-height:0; min-width:0 }
+.briefRail { color:var(--cyan); gap:12px; padding:0 4px; flex:none }
+.briefTrack { background:#224259; height:2px; flex:1 }
+.briefTrack i { height:100%; display:block; background:#75dfff; box-shadow:0 0 11px #65caff78; transition:width .4s var(--ease) }
+.briefRail button { border-radius:50%; background:#10253b; color:var(--cyan); min-width:35px; min-height:35px; font-size:1.4rem; line-height:1 }
+#BriefCards { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; padding:4px 10px 6px 4px }
+#BriefCards article { margin-bottom:12px; padding:clamp(14px,1.35vw,28px); background:linear-gradient(125deg,#0b1f32,#071422cc); border:1px solid #203f58; border-radius:8px; animation:enter .45s var(--ease) backwards; transition:background .32s,border-color .32s; overflow-wrap:anywhere }
+#BriefCards article:nth-child(2) { animation-delay:.07s }
+#BriefCards article:nth-child(n+3) { animation-delay:.15s }
+#BriefCards article.lit { border-color:#3a92bf; background:linear-gradient(125deg,#103650,#091f33); box-shadow:inset 3px 0 #75e5ff,0 0 24px #058fff0d }
+#BriefCards button { width:100%; display:grid; justify-content:start; text-align:left; padding:0; gap:8px; font-size:clamp(1rem,1.3vw,1.42rem); line-height:1.43; font-weight:400; border-radius:3px; border:0; background:none }
+#BriefCards .lit button { color:#f1faff }
+#BriefCards strong { color:#88e5ff; font-weight:600 }
+#BriefCards a { display:inline-block; margin-top:10px }
+.briefSummary { color:#adcadc; font-size:.92rem }
+#BriefChoices { flex:none; overflow:auto; padding:4px }
+#BriefChoices button { border:1px solid #306181; background:#0c2136; border-radius:26px; padding:0 1.1rem; color:#b3eaff; white-space:nowrap }
+#BriefChoices.suggesting button,#BriefChoices button:hover { border-color:#70d9ff }
+#BriefOrb { position:fixed; right:3.2vw; bottom:1.3vh; pointer-events:none }
+#BriefOrb #JarvisHood { height:min(12vh,12vw,142px) }
+#BriefOrb #JarvisHood:after { display:none }
+#BriefZoom { margin:auto; width:fit-content; height:fit-content; max-width:96vw; max-height:95dvh; padding:14px; border:1px solid #397193; border-radius:12px; text-align:center }
+#BriefZoom img { display:block; max-width:90vw; max-height:80vh; margin:0 auto 8px }
+#BriefZoom button { position:absolute; right:18px; top:18px; background:#031326d9; border:1px solid #55758a }
+@media (max-width:920px) {
+  #BriefHelp span { display:none }
+  #BriefHelp { padding:0; border:none }
+  #BriefGrid { grid-template-columns:minmax(0,.94fr) minmax(0,1fr) }
+}
+@media (max-width:700px) {
+  #Briefing { width:96% }
+  #BriefGrid { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(130px,42%) minmax(210px,1fr); gap:9px; min-height:368px }
+  #BriefGrid.textOnly { grid-template-rows:minmax(0,1fr) }
+  #BriefMedia { grid-template-rows:minmax(0,1fr) 27px; grid-template-columns:minmax(0,1fr) 18%; column-gap:6px }
+  #BriefThumbs { grid-area:1/2/3/3; flex-direction:column; overflow:auto }
+  #BriefThumbs button { min-height:33px }
+  #BriefStack { gap:3px }
+  #BriefOrb { display:none }
+  .presenting footer { width:100% }
+  .briefToolbar { gap:5px; padding-block:5px }
+  #BriefSubject { font-size:1.38rem }
+  #BriefStop { font-size:.79rem; max-width:78px }
+  #BriefChoices button { padding-inline:.9rem; min-height:35px }
+  #BriefCards button { font-size:.95rem }
+}
+@media (max-width:400px) {
+  .brand h1 { font-size:.78rem; letter-spacing:.12em }
+  .brand svg { width:21px; height:21px }
+  .bar { padding-inline:10px }
+}
+@media (max-height:650px) {
+  .presenting footer { padding-block:5px }
+  #BriefSubject { font-size:1.45rem }
+  .briefToolbar { padding-block:2px 8px }
+  #BriefMedia { grid-template-rows:minmax(0,1fr) 31px 60px }
+  #BriefStack { gap:5px }
+  #BriefChoices button { min-height:34px }
+}
+@media (max-width:700px) and (max-height:650px) {
+  #BriefMedia { grid-template-rows:minmax(0,1fr) 27px }
+}
+
+#siri-container:has(#JarvisHood) { height:min(46vh,540px,74vw); width:auto; margin-bottom:16px }
+#siri-container:has(#JarvisHood) > i { display:none }
+#siri-container #JarvisHood { height:100% }
+
+@media (min-width:1600px) and (min-aspect-ratio:19/10) {
+  #Briefing { width:94%; max-width:2750px }
+  #BriefGrid:not(.textOnly) { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) }
+  #BriefMedia { grid-template-columns:minmax(115px,22%) minmax(0,1fr); grid-template-rows:minmax(0,1fr) 36px; gap:0 22px }
+  #BriefThumbs { grid-area:1/1/3/2; flex-direction:column; gap:12px }
+  .briefScreen { grid-area:1/2 }
+  .briefCaption { grid-area:2/2 }
+  #BriefFigure { font-size:clamp(2.5rem,4.1vw,5.8rem) }
+  #BriefCards article { padding:clamp(16px,1.15vw,27px) }
+}

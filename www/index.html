@@ -7,12 +7,14 @@
   <title>J.A.R.V.I.S</title>
   <link rel="icon" href="assets/images/jarvis_icon.ico">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="briefing.css">
   <script defer src="/eel.js"></script>
   <script defer src="assets/vendor/jquery.slim.min.js"></script>
   <script defer src="assets/vendor/marked.min.js"></script>
   <script defer src="assets/vendor/purify.min.js"></script>
   <script defer src="script.js"></script>
   <script defer src="controller.js"></script>
+  <script defer src="briefing.js"></script>
   <script defer src="main.js"></script>
 </head>
 <body>
@@ -59,6 +61,7 @@
         <nav aria-label="Workspace">
           <button id="ChatBtn" aria-label="Open chat history" title="Chat history" aria-haspopup="dialog"><svg><use href="#history"/></svg><span>History</span></button>
           <div id="HistoryPeek" aria-hidden="true" hidden><strong>Recent chats</strong><div id="HistoryPeekList"></div></div>
+          <button id="BriefHelp" aria-label="Visual briefings" title="Visual briefings" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M15 4v16M15 12h7M2 16l5-6 4 4 2-2"/></svg><span>Briefings</span></button>
           <button id="SettingsBtn" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg><use href="#settings"/></svg></button>
         </nav>
       </header>
@@ -66,12 +69,40 @@
       <div class="workspace">
         <section id="Oval" aria-label="Assistant home">
           <div id="JarvisHood" aria-hidden="true"><canvas id="canvasOne"></canvas></div>
-          <h2>How can I help?</h2>
+          <h2 id="HomeLine">How can I help?</h2>
           <div class="prompts" role="group" aria-label="Draft a request">
             <button data-draft="Show system resources"><svg><use href="#activity"/></svg>System resources</button>
             <button data-draft="Find a file called "><svg><use href="#files"/></svg>Find a file</button>
             <button data-draft="What's on my display?"><svg><use href="#screen"/></svg>Read my screen</button>
           </div>
+        </section>
+        <section id="Briefing" hidden aria-labelledby="BriefSubject">
+          <div class="briefToolbar">
+            <div class="briefHead"><div class="briefLabel" id="BriefKind"></div><h2 id="BriefSubject"></h2></div>
+            <button id="BriefStop" hidden>Stop reading</button>
+            <button id="BriefWide" title="Toggle full screen" aria-label="Toggle full screen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></svg></button>
+            <button id="BriefClose" title="Close briefing (Esc)" aria-label="Close briefing"><svg><use href="#close"/></svg></button>
+          </div>
+          <div id="BriefPending" role="status">Checking public sources…</div>
+          <div id="BriefGrid" hidden>
+            <div id="BriefMedia">
+              <div class="briefScreen">
+                <div id="BriefImageState" role="status">Loading image…</div>
+                <button id="BriefExpand" aria-label="Enlarge image" hidden><img id="BriefAura" alt="" aria-hidden="true"><img alt="" id="BriefPicture"></button>
+                <div id="BriefFigure" aria-hidden="true" hidden></div>
+              </div>
+              <div class="briefCaption"><span id="BriefCaption"></span><span id="BriefCredit"></span></div>
+              <div id="BriefThumbs" aria-label="Related previews"></div>
+            </div>
+            <div id="BriefStack">
+              <div class="briefRail"><span id="BriefPosition" class="briefLabel"></span><span class="briefTrack"><i></i></span>
+                <button id="BriefPrev" aria-label="Previous card">‹</button><button id="BriefNext" aria-label="Next card">›</button>
+              </div>
+              <div id="BriefCards" tabindex="0" aria-label="Briefing details"></div>
+              <div id="BriefChoices" aria-label="Follow-up topics"></div>
+            </div>
+          </div>
+          <div id="BriefOrb"></div>
         </section>
         <section id="SiriWave" aria-label="Current request" hidden>
           <div id="siri-container" aria-hidden="true"></div>
@@ -131,6 +162,21 @@
   </div>
   <div id="Announcements" class="sr-only" role="status"></div>
 
+  <dialog id="BriefZoom" aria-label="Image preview">
+    <button aria-label="Close image" data-close><svg><use href="#close"/></svg></button>
+    <img alt=""><div id="ZoomCaption"></div>
+  </dialog>
+  <dialog id="BriefGuide" aria-labelledby="GuideTitle">
+    <header><h2 id="GuideTitle">Visual briefings</h2><button data-close aria-label="Close"><svg><use href="#close"/></svg></button></header>
+    <p>Enable online briefings in Settings. Tap the purple waveform for a hands-free session or choose a draft below.</p>
+    <div id="BriefExamples">
+      <button>What do we know about Bruce Wayne?</button>
+      <button>Pull up images of Donkey from Shrek</button>
+      <button>Tell me about the current economic state of Beijing</button>
+    </div>
+    <p>Try “Now Shrek” after the image search. Say “That’ll be all” to close and pause listening.</p>
+    <button class="primary" id="OpenBriefSettings">Open briefing settings</button>
+  </dialog>
   <dialog id="HistorySidebar" aria-labelledby="history-title">
     <header><h2 id="history-title">History</h2>
       <button id="HistoryCloseBtn" aria-label="Close history" data-close><svg><use href="#close"/></svg></button>
@@ -171,6 +217,10 @@
       </select></label>
       <h3>Hands-free listening</h3>
       <p>Use the purple voice-wave button beside the microphone to start or pause continuous listening after sign-in.</p>
+      <h3>Visual briefings</h3>
+      <label>Online briefings<input type="checkbox" id="SettingsBriefings" data-key="online_briefings"></label>
+      <p>Send public topic and image searches to English Wikipedia and Wikimedia. Current topics also use Google News. This includes “Tell me about…”, “Who is…” and “Explain…”. Avoid personal details. No notes, history, camera or screen content are attached.</p>
+      <p>Voice briefings can listen for up to five follow-ups after a wake or microphone tap. Say “That’ll be all” to finish. Wikipedia excerpts use CC BY-SA. Check each image credit for rights.</p>
       <h3>Visual questions</h3>
       <p>Each request needs spoken confirmation. Selected images go to OmniRoute and may leave this computer.</p>
       <label>Screen<input type="checkbox" id="SettingsVisionScreen" data-key="vision_screen"></label>

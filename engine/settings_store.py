@@ -29,6 +29,7 @@ _DEFAULT_SETTINGS: dict[str, Any] = {
     "voice_en": "",
     "voice_hi": "",
     "voice_speed": None,
+    "online_briefings": False,
     "vision_screen": False,
     "vision_camera": False,
 }
@@ -81,6 +82,7 @@ def _normalise_settings(
         "voice_en": english if english in ENGLISH_VOICES else "",
         "voice_hi": hindi if hindi in HINDI_VOICES else "",
         "voice_speed": voice_speed(settings.get("voice_speed")),
+        "online_briefings": settings.get("online_briefings") is True,
         "vision_screen": settings.get("vision_screen") is True,
         "vision_camera": settings.get("vision_camera") is True,
         "voice_enabled": bool(

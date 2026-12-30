@@ -25,6 +25,7 @@ for (let i = 0; i < 51; i++) {
   byId("siri-container").append(bar);
 }
 function showHome() {
+  if (!briefing.open) oval.prepend(byId("JarvisHood"));
   siriWave.hidden = true;
   response.hidden = true;
   oval.hidden = false;
@@ -36,12 +37,14 @@ function showRequest() {
     byId("Query").textContent = "JARVIS";
     byId("Query").removeAttribute("title");
   }
+  if (!briefing.open) byId("siri-container").append(byId("JarvisHood"));
   $("#Oval").attr("hidden", true);
   $("#SiriWave").attr("hidden", false);
   response.hidden = true;
   $("#SiriWave .siri-message, #SiriWave #siri-container").show();
 }
 function openConversationViewer(title) {
+  oval.prepend(byId("JarvisHood"));
   oval.hidden = siriWave.hidden = response.hidden = true;
   viewer.hidden = false;
   viewer.classList.add("is-active");
@@ -68,7 +71,8 @@ window.openConversationViewer = openConversationViewer;
 window.closeConversationViewer = closeConversationViewer;
 
 function back() {
-  if (!viewer.hidden) closeConversationViewer();
+  if (briefing.open) briefing.close();
+  else if (!viewer.hidden) closeConversationViewer();
   else if (!response.hidden) {
     showHome();
     chatbox.focus();
@@ -163,6 +167,7 @@ async function switchConversation(item) {
   try {
     const result = await bounded(item ? eel.loadConversation(item.conversation_id)() : eel.startNewConversation()());
     if (!result?.success) throw new Error();
+    hideBriefing();
     selectedId = result.conversation_id;
     historyDialog.close();
     conversationBox.value = "";
@@ -387,6 +392,8 @@ document.addEventListener("keydown", event => {
 });
 
 function disconnected() {
+  hideBriefing();
+  byId("BriefGuide").close();
   settingsDialog.close();
   historyDialog.close();
   hideFaceAuth();

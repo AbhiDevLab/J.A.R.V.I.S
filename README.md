@@ -8,7 +8,9 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 
 > **Stable/default branch:** `master`  
 > **Active development branch:** `test-jarvis`  
-> **Development status · 28 December 2026**
+> **Development status · 30 December 2026**
+>
+> [**Desktop visual briefings**](docs/desktop-briefings.md) are available under **Briefings → Open briefing settings → Online briefings**. Enable speech, select the purple waveform and ask “What do we know about Bruce Wayne?” for a narrated visual answer. Use “That’ll be all” to close it and pause continuous listening.
 >
 > Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 provider configuration is still planned.
 >
@@ -828,7 +830,7 @@ When `run.py` is used, the application manages the main JARVIS process and hotwo
 
 ### Test results
 
-The Phase 11 development run passed **393 tests** with 6 warnings in the tracked checkout. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
+The desktop briefings revision passed **415 tests** with 6 warnings. The [briefing walkthrough](tests/ui/desktop_briefing_smoke.py) passed over a loopback Eel connection with simulated audio and source responses. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
 
 Run `python -m pytest -q` from the repository root. The earlier Phase 9 results below refer to [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) on `test-jarvis`.
 

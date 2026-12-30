@@ -1,0 +1,201 @@
+"""Exercise the real Eel socket, voice timing and visual HUD with isolated test data.
+
+Run from the repository root with python tests/ui/desktop_briefing_smoke.py.
+No model, microphone, auth hardware, web searches or desktop actions are used.
+"""
+
+import base64
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from io import BytesIO
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+
+def serve(port, directory):
+    import eel
+    from PIL import Image
+
+    from engine import briefing_session, briefing_sources, command, settings_store
+
+    settings_store._SETTINGS_PATH = Path(directory) / "settings.json"
+    settings_store.update_settings({"online_briefings": True})
+    command.record_interaction_trace = lambda *a, **kw: None
+    command._assistant_ready = True
+    os.environ["JARVIS_TTS_ENABLED"] = "1"
+
+    def lookup(topic, current, stop):
+        if topic == "Outage":
+            return {"pages": [], "news": []}
+        if topic == "Slow":
+            stop.wait(1.2)
+        title = "Batman" if topic == "Bruce Wayne" else topic
+        main = {
+            "title": title,
+            "description": "A character <img src=x>",
+            "thumb": "fixture",
+            "slot": 0,
+            "url": "https://en.wikipedia.org/wiki/Test",
+            "extract": "A comic book superhero appeared in 1939. Bruce Wayne is the main character. "
+            "Another detail includes <img src=x>.",
+        }
+        other = dict(main, title="Related <script>", slot=1)
+        reports = [
+            {
+                "title": "Sample growth reached 5.2%",
+                "source": "Example",
+                "url": "https://news.google.com/rss/articles/example",
+                "date": "2026-12-29",
+            }
+        ]
+        return {"pages": [main, other], "news": reports if current else []}
+
+    def speak(text, speaking_event=None, interrupt_event=None, **kwargs):
+        if speaking_event:
+            time.sleep(0.09)
+            speaking_event.set()
+            for _ in range(40):
+                if interrupt_event.is_set():
+                    speaking_event.clear()
+                    return True
+                time.sleep(0.02)
+            speaking_event.clear()
+        return False
+
+    img = BytesIO()
+    Image.new("RGB", (48, 32), "#0076a7").save(img, "JPEG")
+    data = "data:image/jpeg;base64," + base64.b64encode(img.getvalue()).decode()
+    briefing_sources.lookup = lookup
+    briefing_session.preview = lambda *a: data
+    command._tts_speak = speak
+
+    def handle(text=""):
+        allowed = {
+            "What do we know about Bruce Wayne?",
+            "Show images of Donkey from Shrek",
+            "Now Shrek",
+            "Current economic state of Beijing",
+            "Brief me on Slow",
+            "Brief me on Outage",
+            "That'll be all",
+            "The first one",
+        }
+        if text not in allowed:
+            raise ValueError("Unexpected fixture request")
+        return command.allCommands(text)
+
+    # Give this loopback fixture only the operations used by the test.
+    eel._exposed_functions.clear()
+    eel.init(str(ROOT / "www"))
+    eel.expose("init")(lambda: eel.hideStart() and True)
+    eel.expose("allCommands")(handle)
+    for operation in (
+        command.controlBriefing,
+        command.briefingImage,
+        command.getSettings,
+        command.saveSettings,
+    ):
+        eel.expose(operation)
+    eel.start("index.html", host="127.0.0.1", port=port, mode=None)
+
+
+def check(port, server):
+    from playwright.sync_api import expect, sync_playwright
+
+    for _ in range(300):
+        if server.poll() is not None:
+            raise RuntimeError("Fixture quit before startup")
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.2):
+                break
+        except OSError:
+            time.sleep(0.1)
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        page = browser.new_page(viewport={"width": 1366, "height": 768})
+        el = page.locator
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"http://127.0.0.1:{port}/index.html")
+        expect(el("#Desktop")).to_be_visible()
+        el("#BriefHelp").click()
+        el("#BriefExamples button").first.click()
+        el("#chatbox").press("Enter")
+        expect(el("#BriefSubject")).to_have_text("Batman")
+        expect(el("#BriefThumbs img")).to_have_count(2)
+        expect(el("#BriefFigure")).to_have_text("1939")
+        expect(el("#BriefFigure")).to_be_visible()
+        el("#BriefStop").click()
+        expect(el("#BriefChoices button").first).to_be_enabled()
+        el("#BriefExpand").click()
+        expect(el("#BriefZoom")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(el("#BriefZoom")).to_be_hidden()
+        el("#SettingsBtn").click()
+        el("#SettingsVoiceEnabled").uncheck()
+        expect(el("#SettingsSaveStatus")).to_have_text("Saved")
+        page.keyboard.press("Escape")
+
+        def send(text):
+            el("#chatbox").fill(text)
+            el("#SendBtn").click()
+            expect(el("#MicBtn")).to_be_enabled()
+
+        el("#BriefChoices button").first.click()
+        expect(el("#BriefSubject")).to_have_text("Batman in film")
+        expect(el("#MicBtn")).to_be_enabled()
+        send("Show images of Donkey from Shrek")
+        send("Now Shrek")
+        expect(el("#BriefKind")).to_have_text("Image search")
+        expect(el("#BriefSubject")).to_have_text("Shrek")
+        expect(el("#BriefThumbs img")).to_have_count(2)
+        el("#BriefThumbs button").last.click()
+        expect(el("#BriefCaption")).to_have_text("Related <script>")
+        expect(el("#BriefCards img, #BriefCards script")).to_have_count(0)
+        send("Current economic state of Beijing")
+        expect(el("#BriefFigure")).to_have_text("5.2%")
+        expect(el("#BriefCards a").first).to_contain_text("Example")
+        expect(el("#BriefThumbs img")).to_have_count(2)
+        page.emulate_media(reduced_motion="reduce")
+        for w, h in [(2560, 900), (1366, 768), (1024, 600), (360, 720), (320, 568)]:
+            page.set_viewport_size({"width": w, "height": h})
+            for selector in ["#BriefClose", "#BriefExpand", "#BriefNext", "#chatbox"]:
+                expect(el(selector)).to_be_in_viewport()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.set_viewport_size({"width": 1366, "height": 768})
+        send("That'll be all")
+        expect(el("#Briefing")).to_be_hidden()
+        expect(el("#Oval #JarvisHood")).to_be_visible()
+        el("#chatbox").fill("Brief me on Slow")
+        el("#SendBtn").click()
+        expect(el("#BriefPending")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(el("#Briefing")).to_be_hidden()
+        expect(el("#MicBtn")).to_be_enabled()
+        send("Brief me on Outage")
+        expect(el("#NoticeText")).to_contain_text("No matching article")
+        assert not errors, errors
+        browser.close()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        serve(int(sys.argv[1]), sys.argv[2])
+    else:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        with tempfile.TemporaryDirectory() as directory:
+            server = subprocess.Popen([sys.executable, __file__, str(port), directory], cwd=ROOT)
+            try:
+                check(port, server)
+                print("Desktop Eel briefing checks passed.")
+            finally:
+                server.terminate()
+                server.wait(timeout=10)
