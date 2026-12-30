@@ -8,10 +8,13 @@
   <link rel="stylesheet" href="ui.css">
   <script defer src="brain.js"></script>
   <script defer src="orb.js"></script>
+  <link rel="stylesheet" href="deck.css">
+  <script defer src="brief.js"></script>
+  <script defer src="deck.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-  <svg class="defs" aria-hidden="true"><symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-dasharray="18 3"/><path d="M5 8h14l-7 12Z"/><path d="M9 10.5h6l-3 5Z" fill="currentColor" stroke="none"/></symbol>
+  <svg class="defs" aria-hidden="true"><symbol id="i-deck" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M12 4v16M12 12h10"/></symbol><symbol id="i-logo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-dasharray="18 3"/><path d="M5 8h14l-7 12Z"/><path d="M9 10.5h6l-3 5Z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="i-new" viewBox="0 0 24 24"><path d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7M10 14l1-4 8-8 3 3-8 8z"/></symbol>
 <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8.5 8.5 0 1 1 1.6 8M12 7v5l3 2"/></symbol>
 <symbol id="i-memory" viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-4-7 4zM9 9h6m-3-3v6"/></symbol>
@@ -27,18 +30,47 @@
 <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol></svg>
   <header>
     <div class="brand"><svg aria-hidden="true"><use href="#i-logo"/></svg>J.A.R.V.I.S</div>
+    <button id="briefHelp" aria-label="Visual briefings"><svg aria-hidden="true"><use href="#i-deck"/></svg>Briefings</button>
     <button id="new" title="New chat" aria-label="New chat"><svg aria-hidden="true"><use href="#i-new"/></svg></button>
   </header>
   <main>
     <section id="home" aria-label="Assistant">
       <div id="welcome">
-        <div id="orb" aria-hidden="true"><canvas id="canvasOne"></canvas></div>
+        <button id="orb" aria-label="Start hands-free conversation"><canvas id="canvasOne" aria-hidden="true"></canvas></button>
         <div class="eyebrow" id="mode">ON DEVICE</div>
-        <h1>How can I help?</h1>
+        <h1 id="welcomeTitle">How can I help?</h1>
         <div class="suggestions">
           <button data-text="Check battery"><svg aria-hidden="true"><use href="#i-battery"/></svg>Battery</button>
           <button data-text="Set a timer for 5 minutes"><svg aria-hidden="true"><use href="#i-timer"/></svg>Timer</button>
           <button data-text="Remember that "><svg aria-hidden="true"><use href="#i-memory"/></svg>Remember</button>
+        </div>
+      </div>
+      <div id="briefPanel" hidden aria-label="Visual briefing" role="region">
+        <div id="briefTitle">
+          <div id="miniOrb"></div>
+          <div><div id="kind"></div><h1 id="subject"></h1></div>
+          <button id="closeDeck" aria-label="Return to chat"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <div id="briefBody">
+          <div id="visual">
+            <div class="screen">
+              <img id="focusImage" hidden alt=""><div id="visualNote"></div>
+              <span id="figure" hidden aria-hidden="true"></span>
+              <button id="expand" aria-label="Enlarge selected image" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+            </div>
+            <div id="imageLabel"></div>
+            <div id="thumbnails" aria-label="Image previews"></div>
+          </div>
+          <div id="briefText">
+            <div id="reader"><div id="points"></div></div>
+            <div id="transport">
+              <button id="prev" aria-label="Previous card">‹</button>
+              <div id="position"></div>
+              <button id="next" aria-label="Next card">›</button>
+              <button id="playBrief"><svg aria-hidden="true"><use href="#i-voice"/></svg>Listen</button>
+            </div>
+            <div id="follow"></div>
+          </div>
         </div>
       </div>
       <div id="transcript" hidden role="log" aria-label="Messages"></div>
@@ -75,6 +107,11 @@
         <label>Allow system recognition<input type="checkbox" id="system"></label>
         <p>If on-device recognition is unavailable, Android’s speech service may send audio online. Voice listening stops when you leave the app.</p>
       </div>
+      <h2>Visual briefings</h2>
+      <div class="panel">
+        <label>Online briefings<input type="checkbox" id="onlineBrief"></label>
+        <p>Public topic searches use English Wikipedia and Wikimedia images. Current topics also use Google News. Questions like “Who is…” and “Explain…” can send the subject online. Images stay out of chat history. Wikipedia contributors provide excerpts under CC BY-SA. Open Credit for image details.</p>
+      </div>
       <h2>Local intelligence</h2>
       <div class="panel">
         <strong id="engine"></strong>
@@ -95,7 +132,7 @@
       </div>
       <h2>About & privacy</h2>
       <div class="panel">
-        <p>J.A.R.V.I.S · Android preview 1.0<br>Chats and memories are encrypted on this phone. Up to 40 chats, 100 messages per chat and 100 notes are kept. Older messages roll off sooner if the chat archive exceeds 1.5 million serialized characters. Clearing local data leaves any synced PC copies in place.</p>
+        <p>J.A.R.V.I.S · Android preview 1.1<br>Chats and memories are encrypted on this phone. Up to 40 chats, 100 messages per chat and 100 notes are kept. Older messages roll off sooner if the chat archive exceeds 1.5 million serialized characters. Clearing local data leaves any synced PC copies in place.</p>
         <button id="license">Open-source notices</button>
         <button class="danger" id="erase">Clear chats and memory</button>
       </div>
@@ -107,6 +144,7 @@
     <button data-tab="memory"><svg aria-hidden="true"><use href="#i-memory"/></svg>Memory</button>
     <button data-tab="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
   </nav>
+  <dialog id="lightbox"><img alt=""><div><button id="credit">Image details</button><button id="shrink">Close</button></div></dialog>
   <aside id="notice" hidden><span role="alert"></span><button aria-label="Close notice"><svg aria-hidden="true"><use href="#i-close"/></svg></button></aside>
   <dialog id="sheet"><h2></h2><p></p><div id="options"></div><button id="cancel">Close</button></dialog>
 </body>

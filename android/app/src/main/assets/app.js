@@ -26,19 +26,23 @@ window.receive = encoded => {
     requests.delete(reply.id);
     if (reply.error) handler.reject(Error(reply.error));
     else handler.resolve(reply.value);
+  } else if (msg.type === "meter" && busy === "Listening") {
+    window.orbLevel = Number(msg.value) || 0;
   } else if (msg.type === "partial" && busy === "Listening" && msg.value) {
     $("feedback").textContent = msg.value;
   } else if (msg.type === "background") {
     hands = false;
     image = "";
-    if (busy === "Listening" || busy === "Speaking") stop();
+    if (busy === "Listening" || busy === "Speaking" || Deck.searching || busy === "Waiting for permission") stop();
     else renderControls();
   }
 };
 window.goBack = () => {
-  if ($("sheet").open) $("sheet").close();
+  if ($("lightbox").open) $("lightbox").close();
+  else if ($("sheet").open) $("sheet").close();
   else if (!$("notice").hidden) notice("");
   else if (busy || hands) stop();
+  else if (Deck.visible()) { Deck.close(); renderMessages(); }
   else if (tab !== "home") navigate("home");
   else if (state.active) freshChat();
   else return false;
@@ -75,9 +79,10 @@ $("notice").querySelector("button").onclick = () => notice("");
 async function run(work) {
   try { await work(); }
   catch (err) {
+    if (err.message === "Stopped") return;
     hands = false;
     renderControls();
-    if (!["Stopped","Cancelled"].includes(err.message)) notice(err.message,true);
+    if (err.message !== "Cancelled") notice(err.message,true);
   }
 }
 function save() {
@@ -110,19 +115,29 @@ function renderControls() {
   $("feedback").classList.toggle("busy",!!busy);
   $("feedback").textContent = !loaded ? "Opening private storage…" : busy
     ? busy + (hands ? " · Hands-free" : "") + "…" : hands ? "Hands-free on" : image ? "Photo requires cloud confirmation" : "";
-  $("mode").textContent = state.cloud ? "CLOUD · " + info.provider : "ON DEVICE";
-  $("mode").classList.toggle("online",state.cloud);
+  $("mode").textContent = state.cloud ? "CLOUD · " + info.provider : info.briefings ? "LOCAL AI · ONLINE BRIEFINGS" : "ON DEVICE";
+  $("mode").classList.toggle("online",state.cloud || !!info.briefings);
+  $("briefHelp").disabled=!!busy || hands || !loaded;
+  $("orb").disabled=!loaded;
+  document.body.dataset.activity = busy==="Listening"?"listen":busy==="Speaking"?"speak":busy?"think":"idle";
+  if (busy!=="Listening") window.orbLevel=0;
+  $("welcomeTitle").textContent=busy==="Listening"?"I’m listening":busy==="Speaking"?"J.A.R.V.I.S":busy?"One moment…":"How can I help?";
+  $("orb").setAttribute("aria-label",busy || hands?"Stop":"Start hands-free conversation");
+  Deck.controls();
 }
 function setBusy(label) { busy = label; renderControls(); }
 function stop() {
   revision++;
+  Deck.interrupt();
   hands = false;
+  if (tab==="home") renderMessages();
   setBusy("");
   native("stop").catch(() => {});
 }
 function navigate(next) {
   if (!loaded) return;
   if (next !== "home" && (hands || busy)) stop();
+  if (next!=="home") Deck.close();
   tab = next;
   for (const el of document.querySelectorAll("main > section")) el.hidden = el.id !== tab;
   for (const b of document.querySelectorAll("[data-tab]")) {
@@ -137,6 +152,7 @@ function navigate(next) {
 }
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => navigate(b.dataset.tab));
 function freshChat() {
+  Deck.close();
   state.active = "";
   image = ""; $("prompt").value = "";
   navigate("home");
@@ -146,8 +162,8 @@ $("new").onclick = freshChat;
 function renderMessages() {
   const chat = active(), list = $("transcript");
   const messages = chat ? chat.messages : [];
-  $("welcome").hidden = messages.length > 0;
-  list.hidden = messages.length === 0;
+  $("welcome").hidden = messages.length > 0 || Deck.visible();
+  list.hidden = messages.length === 0 || Deck.visible();
   const fragment = document.createDocumentFragment();
   for (const m of messages) {
     const entry = node("article",undefined,m.role);
@@ -165,6 +181,11 @@ function renderMessages() {
         try { await speak(m.text); }
         finally { if (revision === rev) setBusy(""); }
       }));
+      for (const {url,title} of m.sources || []) {
+        const link=button(title+" ↗",()=>Deck.source(url,title));
+        link.className="savedSource";
+        entry.append(link);
+      }
     } else entry.append(body,stamp);
     fragment.append(entry);
   }
@@ -228,8 +249,7 @@ $("add").onsubmit = event => {
   });
 };
 
-async function resolveRequest(text, history, photo) {
-  const route = photo ? {op:"model"} : Brain.route(text,state.memories,state.lang);
+async function resolveRequest(text, history, photo, route) {
   if (route.op === "answer") return route.text;
   if (route.op === "remember") return remember(route.text);
   if (route.op === "action" || route.op === "battery") return native(route.op,route);
@@ -249,12 +269,12 @@ async function resolveRequest(text, history, photo) {
     .slice(0,3).map(m=>m.text).join("\n").slice(0,500);
   return native("local",{text,history:history.slice(-6),facts});
 }
-function speak(text) {
+function speak(text,preferred) {
   setBusy("Speaking");
-  const lang = /[\u0900-\u097f]/.test(text) ? "hi" : state.lang;
+  const lang = /[\u0900-\u097f]/.test(text) ? "hi" : preferred || state.lang;
   return native("speak",{text,lang,rate:Number(state.rate)});
 }
-async function submit(text, rev) {
+async function submit(text, rev, intent, voice, route) {
   if (!text || !loaded) return;
   text = text.slice(0,1800);
   const photo = image;
@@ -262,34 +282,47 @@ async function submit(text, rev) {
   let chat = active();
   if (!chat) { chat = {id:id(),messages:[]}; state.active = chat.id; }
   state.chats = [chat,...state.chats.filter(c=>c.id!==chat.id)].slice(0,40);
-  const history = chat.messages.slice(-8);
+  const history = chat.messages.slice(-8).map(({role,text})=>({role,text}));
   chat.messages.push({id:id(),role:"user",text,time:Date.now()});
   chat.messages = chat.messages.slice(-99);
-  renderMessages(); setBusy("Working");
+  // Keep the listening orb on stage until the first visual result is ready.
+  if (!intent || history.length) renderMessages();
+  setBusy("Working");
   await save();
   if (rev !== revision) return;
-  let response;
-  try { response = await resolveRequest(text,history,photo); }
+  let response, board;
+  try {
+    if (intent) {
+      board = await Deck.lookup(intent,rev);
+      response = board.text;
+    } else response = await resolveRequest(text,history,photo,route);
+  }
   catch (error) {
-    if (rev === revision) {
-      // A declined upload must not become context sent with the next question.
-      chat.messages.pop();
-      if (!chat.messages.length) state.active = "";
-      renderMessages();
-      await save();
-      if (!$("prompt").value) $("prompt").value = text;
-      if (photo) image = photo;
-      renderControls();
-    }
+    if (rev !== revision) return;
+    // A declined upload must not become context sent with the next question.
+    chat.messages.pop();
+    if (!chat.messages.length) state.active = "";
+    renderMessages();
+    await save();
+    if (!$("prompt").value) $("prompt").value = text;
+    if (photo) image = photo;
+    renderControls();
     throw error;
   }
   if (rev !== revision) return;
-  chat.messages.push({id:id(),role:"assistant",text:String(response).slice(0,16000),time:Date.now()});
+  if (board) Deck.show(board);
+  else if (Deck.visible()) Deck.close();
+  const reply = {id:id(),role:"assistant",text:String(response).slice(0,16000),time:Date.now()};
+  if (board) reply.sources=board.sources;
+  chat.messages.push(reply);
   renderMessages();
   await save();
-  if (rev === revision && (state.read || hands)) await speak(response);
+  if (rev === revision && (state.read || hands || (voice && board))) {
+    if (board) await Deck.narrate(rev);
+    else await speak(response);
+  }
 }
-async function begin(voice, continuous) {
+async function begin(voice, continuous, selected) {
   if (!loaded || busy || hands || modelBusy) return;
   const rev = ++revision;
   hands = continuous;
@@ -308,13 +341,31 @@ async function begin(voice, continuous) {
           break;
         }
         if (hands && /^(stop listening|pause listening|सुनना बंद करो)[.!]?$/i.test(text)) break;
+      } else if (selected) {
+        text=selected.label;
       } else {
         text = $("prompt").value.trim();
         $("prompt").value = "";
         resize();
       }
       silent = 0;
-      await submit(text,rev);
+      const route = image ? {op:"model"} : Brain.route(text,state.memories,state.lang);
+      const ordinal = Deck.current && /^[12][.!?]?$/.test(text);
+      const intent = image ? null : selected || (route.op==="model" || ordinal
+        ? Brief.interpret(text,Deck.current,info.briefings) : null);
+      if (intent?.kind==="dismiss") {
+        hands=false;
+        freshChat();
+        notice("Standing by.");
+        break;
+      }
+      if (intent?.kind==="greet") {
+        const line="For you, sir. Always.";
+        if (voice || state.read) await speak(line,"en");
+        else notice(line);
+      } else {
+        await submit(text,rev,intent,voice,route);
+      }
       if (hands) await sleep(450);
     } while (hands && rev === revision);
   } finally {
@@ -337,6 +388,8 @@ $("prompt").onkeydown = e => {
 $("mic").onclick = () => run(()=>begin(true,false));
 $("handsfree").onclick = () => run(()=>begin(true,true));
 $("stop").onclick = stop;
+$("orb").onclick = () => busy || hands ? stop() : run(()=>begin(true,true));
+Deck.init();
 $("clearImage").onclick = () => { image = ""; renderControls(); };
 document.querySelectorAll("[data-text]").forEach(b => b.onclick = () => {
   $("prompt").value = b.dataset.text;
@@ -344,6 +397,7 @@ document.querySelectorAll("[data-text]").forEach(b => b.onclick = () => {
 });
 
 function renderSettings() {
+  $("onlineBrief").checked=!!info.briefings;
   $("engine").textContent = info.large ? "Qwen2.5 · 0.5B" : "SmolLM2 · 135M";
   $("model").hidden = info.large;
   $("removeModel").hidden = !info.large;
@@ -379,7 +433,7 @@ $("sync").onclick = () => run(async () => {
   syncing = true;
   $("erase").disabled = $("forgetPC").disabled = $("sync").disabled = true;
   try {
-    const chats = state.chats.slice(0,20).map(c=>({id:c.id,messages:c.messages.slice(-40)}));
+    const chats = state.chats.slice(0,20).map(c=>({id:c.id,messages:c.messages.slice(-40).map(({id,role,time,text})=>({id,role,time,text}))}));
     const result = await native("desktop",{op:"sync",chats,memories:state.memories.slice(0,50)});
     if (!result.ok) throw Error("Desktop sync was declined.");
     Brain.merge(state,result);

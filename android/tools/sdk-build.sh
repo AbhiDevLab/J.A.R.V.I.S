@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${ANDROID_HOME:?Set ANDROID_HOME to your Android SDK}"
 : "${JAVA_HOME:?Set JAVA_HOME to a JDK 17 or 21 directory}"
-ndk="$ANDROID_HOME/ndk/27.2.12479018"
+ndk="$ANDROID_HOME/ndk/27.0.12077973"
 bt="$ANDROID_HOME/build-tools/35.0.0"
 sdk="$ANDROID_HOME/platforms/android-35/android.jar"
 src=app/src/main
@@ -26,9 +26,20 @@ for abi in arm64-v8a x86_64; do
     -o "$out/package/lib/$abi/libjarvis.so"
 done
 sed 's/<manifest /<manifest package="dev.abhilab.jarvis" /' "$src/AndroidManifest.xml" > "$out/AndroidManifest.xml"
-"$bt/aapt2" compile --dir "$src/res" -o "$out/res.zip"
+# An optional preview ID lets a locally signed debug install keep its data and signing identity.
+res="$src/res"
+if [[ "${JARVIS_SIDE_BY_SIDE:-0}" == 1 ]]; then
+  res="$out/preview-res"
+  rm -rf "$res"
+  cp -R "$src/res" "$res"
+  sed -i -e 's/package="dev.abhilab.jarvis"/package="dev.abhilab.jarvis.briefings"/' \
+      -e 's/android:name="\.MainActivity"/android:name="dev.abhilab.jarvis.MainActivity"/' \
+      -e 's/android:label="J.A.R.V.I.S"/android:label="JARVIS Briefings"/' "$out/AndroidManifest.xml"
+  sed -i 's/targetPackage="dev.abhilab.jarvis"/targetPackage="dev.abhilab.jarvis.briefings"/' "$res/xml/shortcuts.xml"
+fi
+"$bt/aapt2" compile --dir "$res" -o "$out/res.zip"
 "$bt/aapt2" link -I "$sdk" --manifest "$out/AndroidManifest.xml" --min-sdk-version 28 \
-    --target-sdk-version 35 --version-code 13001 --version-name 1.0.0-preview.1 \
+    --target-sdk-version 35 --version-code 13002 --version-name 1.1.0-preview.2 \
     -0 gguf -A "$src/assets" -o "$out/base.apk" "$out/res.zip"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 --release 8 -classpath "$sdk" -d "$out/classes" \
     "$src"/java/dev/abhilab/jarvis/*.java

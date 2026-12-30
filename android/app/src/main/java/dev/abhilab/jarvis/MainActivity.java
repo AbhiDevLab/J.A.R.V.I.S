@@ -26,6 +26,9 @@ public final class MainActivity extends Activity {
     private FrameLayout frame;
     private NativeChat recovery;
     private boolean pageReady;
+    private final ExecutorService research = Executors.newFixedThreadPool(3);
+    private BriefingSources briefing;
+    private int briefingId;
     private Voice voice;
     private Models models;
     private Actions actions;
@@ -103,7 +106,7 @@ public final class MainActivity extends Activity {
                 String url = r.getUrl().toString();
                 if (url.startsWith(ROOT)) {
                     String file = url.substring(ROOT.length());
-                    if (file.matches("index\\.html|ui\\.css|(?:app|brain|orb)\\.js")) {
+                    if (file.matches("index\\.html|(?:ui|deck)\\.css|(?:app|brain|orb|brief|deck)\\.js")) {
                         String type = file.endsWith(".html") ? "text/html" :
                                 file.endsWith(".css") ? "text/css" : "application/javascript";
                         try {
@@ -130,6 +133,7 @@ public final class MainActivity extends Activity {
             frame.removeView(old);
             old.destroy();
         }
+        closeBriefing();
         voice.stop();
         cancelLocal();
         getPreferences(MODE_PRIVATE).edit().remove("openingHud").putBoolean("native",true).apply();
@@ -205,7 +209,8 @@ public final class MainActivity extends Activity {
     private JSONObject status() throws Exception {
         JSONObject config = vault.read("provider");
         String provider = config.has("provider") ? Network.PROVIDERS[config.getInt("provider")] : "";
-        return new JSONObject().put("large", models.large.isFile()).put("provider", provider)
+        return new JSONObject().put("briefings",getPreferences(MODE_PRIVATE).getBoolean("briefings",false))
+                .put("large", models.large.isFile()).put("provider", provider)
                 .put("model", config.optString("model")).put("pc", vault.read("desktop").optString("ip"));
     }
 
@@ -237,7 +242,52 @@ public final class MainActivity extends Activity {
                     return LocalModel.reply(weights, context.toString(), args.optString("facts"), text);
                 });
                 break;
+            case "briefings":
+                if (!args.optBoolean("enabled")) {
+                    closeBriefing();
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("briefings",false).apply();
+                    answer(id,false,null);
+                } else {
+                    confirm(id,"Enable online briefings?",
+                            "Send subjects from topic and image requests (including “Who is…” and “Explain…”) to Wikipedia and retrieve Wikimedia previews. Current topics also go to Google News. No notes, chat history or photos are included. Turn this off in Settings.", () -> {
+                                getPreferences(MODE_PRIVATE).edit().putBoolean("briefings",true).apply();
+                                answer(id,true,null);
+                            });
+                }
+                break;
+            case "lookup": {
+                if (!getPreferences(MODE_PRIVATE).getBoolean("briefings",false)) {
+                    answer(id,"","Enable online briefings first."); break;
+                }
+                closeBriefing();
+                BriefingSources current = new BriefingSources();
+                briefing = current;
+                briefingId = id;
+                task(research,id,"Sources unavailable. Check your internet connection and try again.",
+                        () -> current.lookup(text,args.getString("kind")).put("request",id));
+                break;
+            }
+            case "releaseBriefing":
+                if (args.optInt("request") == briefingId) closeBriefing();
+                answer(id,true,null);
+                break;
+            case "thumbnail": {
+                BriefingSources current = briefing;
+                if (current == null || args.optInt("request") != briefingId) { answer(id,"","Stopped"); break; }
+                task(research,id,"Preview unavailable.",() -> current.preview(args.getInt("slot")));
+                break;
+            }
+            case "source":
+                if (!BriefingSources.source(text)) { answer(id,"","Invalid source."); break; }
+                confirm(id,"Open in your browser?",Uri.parse(text).getHost() + "\n" + args.optString("title"), () -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(text)).addCategory(Intent.CATEGORY_BROWSABLE));
+                        answer(id,true,null);
+                    } catch (RuntimeException e) { answer(id,"","No browser is available."); }
+                });
+                break;
             case "stop":
+                closeBriefing();
                 voice.stop();
                 cancelLocal();
                 answer(id,true,null);
@@ -395,6 +445,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); running = true; }
     @Override protected void onStop() {
         running = false;
+        closeBriefing();
         if (voice != null) voice.stop();
         event("background",true);
         super.onStop();
@@ -404,6 +455,12 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.goBack && window.goBack()", result -> {
             if (!"true".equals(result)) moveTaskToBack(true);
         });
+    }
+    private void closeBriefing() {
+        BriefingSources old = briefing;
+        briefing = null;
+        briefingId = 0;
+        if (old != null) old.cancel();
     }
     private void cancelLocal() {
         if (localRequest == 0) return;
@@ -418,6 +475,8 @@ public final class MainActivity extends Activity {
             web.destroy();
             web = null;
         }
+        closeBriefing();
+        research.shutdown();
         io.shutdown();
         ai.shutdownNow();
         super.onDestroy();

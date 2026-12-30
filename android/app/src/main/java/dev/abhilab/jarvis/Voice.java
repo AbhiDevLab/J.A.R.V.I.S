@@ -114,7 +114,14 @@ final class Voice {
             recognizer.setRecognitionListener(new RecognitionListener() {
                 public void onReadyForSpeech(Bundle b) {}
                 public void onBeginningOfSpeech() {}
-                public void onRmsChanged(float rms) {}
+                private long lastMeter;
+                public void onRmsChanged(float rms) {
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (current == listenId && now - lastMeter > 75 && !Float.isNaN(rms)) {
+                        lastMeter = now;
+                        app.event("meter",Math.min(1.0, Math.max(0.0, (rms+2) / 13.0)));
+                    }
+                }
                 public void onBufferReceived(byte[] bytes) {}
                 public void onEndOfSpeech() {}
                 public void onEvent(int event, Bundle b) {}

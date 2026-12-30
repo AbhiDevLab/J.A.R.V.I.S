@@ -9,5 +9,7 @@ if [[ ! -f "$lib" ]]; then
 fi
 echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $lib" | sha256sum -c -
 javac -encoding UTF-8 --release 17 -cp "$lib" -d build/tests \
-    app/src/main/java/dev/abhilab/jarvis/PhoneCommands.java tests/PhoneCommandChecks.java
+    app/src/main/java/dev/abhilab/jarvis/PhoneCommands.java tests/PhoneCommandChecks.java \
+    app/src/main/java/dev/abhilab/jarvis/BriefingSources.java tests/BriefingChecks.java
 java -cp "$lib:build/tests" dev.abhilab.jarvis.PhoneCommandChecks
+java -cp "$lib:build/tests" dev.abhilab.jarvis.BriefingChecks
