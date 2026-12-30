@@ -1,8 +1,30 @@
-# Phase 13 Android checkpoint · 29 December 2026
+# Phase 13 Android checkpoint · 30 December 2026
 
 Android work lives on `phase-13-android`. The desktop base is `a6ba3ba41aa5817e810bc1b738b4ba520e97cc6c` on `test-jarvis`. Desktop validation is unchanged.
 
-## Android preview 1.0.0-preview.1
+## Visual briefings · 1.1.0-preview.2
+
+| Item | Verified value |
+| --- | --- |
+| Build source | [98a9ca3](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/98a9ca3023aceb4d51dddd07df94673970aaef17), based on the owner's emulator configuration in `99514f6` |
+| Download | `JARVIS-Briefings-1.1.apk` · 115,844,520 bytes |
+| Parallel installation | `dev.abhilab.jarvis.briefings` · JARVIS Briefings · version code 13002 |
+| Original Gradle and default SDK package | `dev.abhilab.jarvis` · version code 13002 |
+| Build targets | Android 9+ (API 28), target 35, NDK 27.0.12077973, arm64-v8a and x86_64 |
+| Download SHA-256 | `918e456e7560951f1905c124e1f42cf89ef250305ca3893e9564d027fe7afc82` |
+| Preview certificate SHA-256 | `ecfec49be19aa0befdb2afbda6e924e6e4a68ff5cdf54d05ba448a06ca17234b` |
+
+The owner reported a successful emulator run of the previous build after changing the configuration. This update keeps those settings. The SDK command-line build generated both package variants. The parallel APK has its own data, permissions and launcher shortcut. Keep your existing install for access to its chats and notes. The new build was not installed in an emulator here.
+
+### Checks for this revision
+
+- [x] Passed 14 Node tests, 16 JVM phone command cases, 26 JVM source checks and 6 loopback TLS tests.
+- [x] Exercised the HUD in Chromium at phone, tablet and landscape sizes. Simulated the Android bridge for consent, coordinated narration, source links, switching images and topics, dismissal, cancellation, and returning to local chat.
+- [x] Used live public responses on the host for Bruce Wayne, Donkey, Shrek and the Beijing economy. Retrieved article previews. News initially rate-limited a request, then returned dated results on retry. Checked filtering and offline behavior separately with fixed inputs.
+- [x] Verified signatures, ZIP and native segment alignment, CPU targets, the model checksum, packaged HUD files, launcher activity and shortcut destination. No private signing key, video or preview image is included in the repository changes.
+- [ ] Test the [visual walkthrough](README.md#visual-briefings) on Android with live speech, picture loading, network interruption and backgrounding. Verify the normal Gradle build on the owner's setup. Keep the physical-device and integration checks below open.
+
+## Prior Android preview · 1.0.0-preview.1
 
 | Item | Verified value |
 | --- | --- |
@@ -15,7 +37,7 @@ Android work lives on `phase-13-android`. The desktop base is `a6ba3ba41aa5817e8
 
 The distributed preview uses an SDK command-line build. The signing key and model files are excluded from source control. Rebuilding with a fresh test key produces a different signature and checksum. The Gradle build could not resolve downloads in this environment and remains unverified.
 
-## Saved work
+### Earlier saved work
 
 | Revision | Scope |
 | --- | --- |
@@ -25,7 +47,7 @@ The distributed preview uses an SDK command-line build. The signing key and mode
 | `6dfdcf2` | Android WebView recovery and native offline chat |
 | `e4f65d5` | Persistent startup recovery, launcher shortcut, native controls and package verifier |
 
-## Observed tests
+### Earlier observed tests
 
 - [x] Six Node tests for math, direct intent routing, explicit memory, untrusted sync content and large histories.
 - [x] Six Python tests with real loopback TLS, temporary SQLite and mocked MongoDB. They cover untrusted certificates, rejected credentials, confirmation, invalid roles, rollback and repeated merges.

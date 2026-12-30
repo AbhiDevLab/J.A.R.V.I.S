@@ -10,9 +10,9 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 > **Active development branch:** `test-jarvis`  
 > **Android development** · `phase-13-android`
 >
-> **Development status · 29 December 2026**
+> **Development status · 30 December 2026**
 >
-> [**Phase 13 · Standalone Android app**](android/README.md) runs local AI on a 64-bit Android 9+ device without a PC, ADB or API key. See [installation](android/README.md#install-and-try-it) and [test evidence](android/CHECKPOINT.md). External phone actions and uploads require confirmation.
+> [**Phase 13 · Standalone Android app**](android/README.md) runs local AI on a 64-bit Android 9+ device without a PC, ADB or API key. See [installation](android/README.md#install-and-try-it) and [test evidence](android/CHECKPOINT.md). Phone actions and AI uploads require confirmation. [Visual briefings](android/README.md#visual-briefings) add optional public lookups, narrated cards and follow-up questions.
 >
 > Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 provider configuration is still planned.
 >
@@ -890,7 +890,7 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 | 10 | AI provider and model configuration | Planned |
 | 11 | UI and experience polish | 🟡 [Implementation complete](docs/phase-11-ui.md). Live Windows walkthrough deferred |
 | 12 | Desktop production and release | Planned |
-| 13 | [Standalone Android JARVIS](android/README.md) | Signed preview on `phase-13-android`. Physical-device and live integration checks remain open |
+| 13 | [Standalone Android JARVIS](android/README.md) | Visual briefings preview on `phase-13-android`. Physical-device and live integration checks remain open |
 
 ### Phase 9 progress
 

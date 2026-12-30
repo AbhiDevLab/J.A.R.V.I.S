@@ -572,17 +572,21 @@ This work runs in parallel with the desktop roadmap. The Windows validation item
 - [x] **13.5 · Phone automation** — Direct commands for battery, clock, alarms, timers, camera, Settings, apps, maps, search and the dialer. External actions require review.
 - [x] **13.6 · Independent AI** — Bundled CPU model, optional verified larger model, recent chat context, deterministic local commands and optional confirmed cloud chat or photo questions.
 - [x] **13.7 · Preview packaging** — Signed ARM64 and x86-64 APK for Android 9+, model preparation, SDK build, Android instrumentation and [installation guide](android/README.md).
+- [x] **13.8 · Visual briefings** — Animated listening orb, narrated cards, image viewer, highlighted dates and figures, contextual topic changes, spoken dismissal, opt-in Wikipedia and Google News lookups, source links and graceful handling of missing reports. See [the walkthrough](android/README.md#visual-briefings).
 
 ## Validation
 
 - [x] Verify both local model files with CPU inference on the build host. Test native and HUD commands and the simulated interface, including denied microphone access and cancelled cloud uploads.
 - [x] Test TLS pairing, rejection, idempotent sync, approval and the desktop storage adapter using isolated data.
 - [x] Check APK signatures and alignment. Install on Android 14 and verify native chat, battery, encrypted memory across restart and bundled model inference during development.
+- [x] Recorded the owner's successful emulator run after the build configuration changes in `99514f6`. Preserved the Gradle wrapper, emulator script, SDK 35 and NDK 27.0.12077973.
+- [x] Exercise the visual conversations in Chromium with simulated Android services. Verify live public responses separately on the host and test denial, cancellation, untrusted content and unavailable news with fixtures.
+- [ ] Check the 13.8 HUD with a real microphone, device speech engine and Android networking. Try topic, image switch, current affairs, dismissal and offline recovery.
 - [ ] Repeat the standalone smoke test on the final preview APK. The earlier Android 14 pass covered the native interface during development.
 - [ ] Complete physical ARM64 checks for voice in both languages, Android action handoffs, camera, rotation, offline performance and interruption.
 - [ ] Verify the optional provider, PC LAN and live desktop database integrations with owner credentials and devices.
 
-**Phase status** · Signed Android preview. See [the checkpoint](android/CHECKPOINT.md) for test scope and release limitations.
+**Phase status** · Signed Android 1.1 visual briefings preview. See [the checkpoint](android/CHECKPOINT.md) for test scope and release limitations.
 
 ---
 

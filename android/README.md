@@ -5,7 +5,7 @@ Phase 13 lives on `phase-13-android`. The phone runs its own assistant. A Window
 ## Install and try it
 
 1. Use the signed preview APK on a 64-bit ARM or x86-64 device running Android 9 or later, with an up-to-date Android System WebView. Allow about 400 MB of free space for the basic installation and first model extraction. A larger model takes additional space.
-2. Open the APK from Files. If Android asks, grant installation permission to that source for this install and turn it back off afterwards. This build uses a preview signing certificate. A different signing key requires uninstalling the previous package, which clears its local data.
+2. Open the APK from Files. If Android asks, grant installation permission to that source for this install and turn it back off afterwards. This build uses a preview signing certificate. The **JARVIS Briefings** preview installs alongside the regular **J.A.R.V.I.S** app. Each has its own local storage and permissions. Keep your original app installed. To update the original in place, use the same signing key you used for that install.
 3. Start J.A.R.V.I.S. Try **Check battery**, **Calculate (45 + 5) × 2**, **Remember that my name is Abhi** and **What is my name?** with Wi-Fi and mobile data off.
 4. Start a new chat and ask **What is the capital of France?** The first open-ended question unpacks and verifies the bundled model. The local model can give incorrect or incomplete answers. English works best.
 5. Tap the microphone for a single question or the waveform for hands-free conversation. Tap Stop or say **Stop listening** during a listening turn. On-device recognition needs Android 12+ and a supported installed recognition service and language pack. If these are unavailable you can keep typing or opt into **Allow system recognition**, which may send audio to the system provider. Install offline English or Hindi speech voices for playback.
@@ -17,7 +17,7 @@ The Android speech engine uses device voices. It does not require desktop Kokoro
 The same APK works on a 64-bit ARM phone and an x86-64 Android emulator. To check the exact download in Windows PowerShell, use the command below and compare the result with [the preview checksum](CHECKPOINT.md). Change the path if you saved the file elsewhere.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\JARVIS-Android-Preview.apk"
+Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\JARVIS-Briefings-1.1.apk"
 ```
 
 - **Phone** · Download directly or transfer the APK with USB file transfer. Open it in Files, install it, then launch J.A.R.V.I.S. No USB debugging or desktop setup is needed. See [Android installation guidance](https://support.google.com/pixelphone/answer/7391672).
@@ -37,6 +37,28 @@ Local chat shares the encrypted conversations and notes. It offers typed questio
 - **Memory** lists explicit notes you can add or forget. Relevant notes can be used by the local model. A forgotten fact may still appear in an old conversation until that conversation is removed.
 - **Settings** changes speech language, playback and speed. You can manage the model, clear chats and memory, unpair a PC or remove a provider key separately.
 - **Phone actions** require a confirmation tap. Try **Open Camera**, **Set an alarm for 7:30 am**, **Set a timer for 5 minutes**, **Navigate to Delhi**, **Open Wi-Fi settings**, **Open Calculator**, **Search for Android Studio** or **Dial 12345**. App names must resolve to a unique launcher label. The dialer opens for review. Android and the destination app control the final result. JARVIS has no shell, silent call, arbitrary URL or accessibility automation interface.
+
+## Visual briefings
+
+Use the full HUD with internet access. Select **Briefings → Enable briefings → Continue**, or enable **Online briefings** in Settings. You can also wait for a visual request to prompt you. No cloud AI account or desktop server is needed.
+
+Tap the glowing orb once for a hands-free conversation. Speak when the ring shows **Listening**. Wait for each spoken reply to finish. A microphone tap accepts a single turn. Typed requests work too. **Listen** replays the briefing. The waveform starts hands-free mode from an existing chat.
+
+| Try saying | What to look for |
+| --- | --- |
+| “Hey Jarvis, you up?” | A spoken acknowledgement, then the listening ring returns. |
+| “What do we know about Bruce Wayne?” | An illustrated overview from the best matching article. The highlighted card follows narration. |
+| “Films” or “the second one” | A new search for the selected suggestion. Available choices depend on the article. |
+| “Pull up images of Donkey from Shrek.” | A top match plus related previews. Tap a thumbnail or enlarge the main picture. |
+| “Thanks Jarvis. Now Shrek.” | Image mode stays active while the subject changes. |
+| “Now tell me about the current economic state of Beijing.” | Dated headlines with publishers when available, then separate background information. Try “Property” or “AI firms”. |
+| “That’ll be all, thanks Jarvis.” | The app stops listening, keeps the conversation in Chats and returns to the idle orb. |
+
+Tap Stop to interrupt speech. Use the arrows to browse. **More** continues the article when unread sentences are available. The close button returns to a text transcript with source links. Related-image previews may show a different subject, so check the caption. Voice quality depends on installed Android voices. These visual requests use English. Native recovery chat keeps its offline controls and omits the visual interface.
+
+With online briefings enabled, the assistant sends recognized subjects, including subjects following “Who is…”, “Tell me about…” and “Explain…”, to English Wikipedia and retrieves image previews from Wikimedia. Current-affairs requests also send search terms to Google News. Avoid including personal information in topics. Switch off **Online briefings** to stop public lookups. The online lookup does not include saved notes, prior messages or attachments. Standard chat, optional system recognition, cloud AI and PC sync retain their own settings.
+
+Source services can return no results, rate-limit traffic or be offline. Headlines cover the last 30 days. They are leads to check, and background statistics may be older. The display flags missing recent coverage. Open a source after confirmation to inspect the original. Article excerpts are selected and reordered from [Wikipedia contributors](https://en.wikipedia.org/wiki/Wikipedia:Copyrights) under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/). Image rights vary. **Credit** opens the file information when available. Chat storage keeps answer text and article links. Image bytes stay out of history, and source-link metadata stays out of AI requests and PC sync.
 
 ## Models and photos
 
@@ -66,7 +88,7 @@ To also include desktop JARVIS data, use the desktop virtual environment from th
 
 ## Build
 
-The Android project is self-contained in this directory. Use a JDK 17 or 21, Android SDK platform 35, build tools 35.0.0, NDK 27.2.12479018, CMake 3.22.1 and Python 3.11. The first build requires internet access for Gradle, the pinned model and pinned llama.cpp source. Set `ANDROID_HOME` and `JAVA_HOME` or configure Android Studio. From the project root on Windows run
+The Android project is self-contained in this directory. Use a JDK 17 or 21, Android SDK platform 35, build tools 35.0.0, NDK 27.0.12077973, CMake 3.22.1 and Python 3.11. The first build requires internet access for Gradle, the pinned model and pinned llama.cpp source. Set `ANDROID_HOME` and `JAVA_HOME` or configure Android Studio. From the project root on Windows run
 
 ```bat
 git fetch origin
@@ -77,7 +99,7 @@ python prepare.py
 gradlew.bat :app:assembleDebug
 ```
 
-Open the `android` directory in Android Studio or install `app\build\outputs\apk\debug\app-debug.apk`. Run preparation before building even from the IDE. Set `JARVIS_MODEL_FILE` to an already downloaded matching GGUF for an offline model copy.
+Open the `android` directory in Android Studio or install `app\build\outputs\apk\debug\app-debug.apk`. Run preparation before building even from the IDE. For your existing debug build, use `gradlew.bat :app:installDebug` with the emulator running and the same debug key. Set `JARVIS_MODEL_FILE` to an already downloaded matching GGUF for an offline model copy.
 
 The distributed preview uses the SDK command-line build on Linux. With the same SDK, CMake, Ninja and the JDK on PATH, run from this directory
 
@@ -86,14 +108,16 @@ bash tools/sdk-build.sh
 python3 tools/check-package.py
 ```
 
-The output is `build/standalone/JARVIS-Android-Preview.apk`. The script generates an ignored local preview keystore, signs the APK and verifies its signature and ZIP alignment. Keep that key private. Use a separately managed release key for distribution. The source tree excludes models, credentials and generated builds.
+For a parallel installation run `JARVIS_SIDE_BY_SIDE=1 bash tools/sdk-build.sh` instead. This sets the preview package to `dev.abhilab.jarvis.briefings` and updates the app label and local chat shortcut in the build directory. Gradle and the default SDK build keep `dev.abhilab.jarvis`. Use the default package for instrumentation.
+
+Both builds write `build/standalone/JARVIS-Android-Preview.apk`. The parallel download is renamed `JARVIS-Briefings-1.1.apk`. The script generates an ignored local preview keystore, signs the APK and verifies its signature and ZIP alignment. Keep that key private. Use a separately managed release key for distribution. The source tree excludes models, credentials and generated builds.
 
 ## Verification
 
 Run these from the Android project directory. The browser tests use a simulated Android bridge. The TLS tests use loopback connections, a temporary memory database and a mock MongoDB collection.
 
 ```sh
-node --test tests/brain.test.js
+node --test tests/brain.test.js tests/brief.test.js
 bash tools/check-commands.sh
 python -m pip install -r desktop/requirements.txt playwright
 python -m playwright install chromium
