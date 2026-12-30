@@ -64,6 +64,8 @@ _PREFIX = re.compile(
     r"(?:(?:please|can you|could you|would you) )?",
     re.IGNORECASE,
 )
+# A time phrase can qualify a lookup, but can't establish news intent on its own.
+_CURRENT = re.compile(r" (?:today|right now)$", re.IGNORECASE)
 
 
 def _plan(kind, topic):
@@ -71,6 +73,11 @@ def _plan(kind, topic):
     if not topic or len(topic) > 120 or _PRIVATE.search(topic) or _ACTION.match(topic):
         return None
     return Request(kind, topic)
+
+
+def _topic_request(subject):
+    topic = _CURRENT.sub("", subject)
+    return _plan("news" if topic != subject else "topic", topic)
 
 
 def interpret(text, previous=None, enabled=False):
@@ -140,14 +147,15 @@ def interpret(text, previous=None, enabled=False):
         q,
         flags=re.IGNORECASE,
     )
+    subject = _CURRENT.sub("", topic)
     place = re.fullmatch(
         r"(?:(?:current|latest|recent|present) )?(?:economic (?:state|outlook|situation|conditions?)|"
         r"state of the economy|economy) (?:of|in|for) (.+)",
-        topic,
+        subject,
         re.IGNORECASE,
     )
     place = place or re.fullmatch(
-        r"(.+?)(?:'s)? (?:current )?economy(?: today| doing| right now)?", topic, re.IGNORECASE
+        r"(.+?)(?:'s)? (?:current )?economy(?: doing)?", subject, re.IGNORECASE
     )
     if place:
         return _plan("news", place[1] + " economy")
@@ -157,9 +165,11 @@ def interpret(text, previous=None, enabled=False):
         topic,
         re.IGNORECASE,
     )
-    news = news or re.fullmatch(r"(.+?) (?:today|right now|in the news)", topic, re.IGNORECASE)
+    news = news or re.fullmatch(r"(.+?) in the news", subject, re.IGNORECASE)
     if news:
-        return _plan("news", news[1])
+        return _plan("news", _CURRENT.sub("", news[1]))
+    if topic != subject and re.match(r"give me (?:an? )?update (?:on|of) ", q, re.IGNORECASE):
+        return _plan("news", subject)
     explicit = re.fullmatch(
         r"(?:what do (?:we|you) know about|brief me on|give me (?:a |an )?(?:briefing|overview) "
         r"(?:on|of)|pull up|look up|research|show me information (?:about|on)) (.+)",
@@ -167,7 +177,7 @@ def interpret(text, previous=None, enabled=False):
         re.IGNORECASE,
     )
     if explicit:
-        return _plan("topic", explicit[1])
+        return _topic_request(explicit[1])
     if previous:
         change = re.fullmatch(r"(?:now|next|how about|what about|and)[, ]+(.+)", q, re.IGNORECASE)
         if change and not re.match(
@@ -179,7 +189,7 @@ def interpret(text, previous=None, enabled=False):
             r"(?:tell me (?:more )?about|who (?:is|was|are)|explain|describe) (.+)", q, re.IGNORECASE
         )
         if generic:
-            return _plan("topic", generic[1])
+            return _topic_request(generic[1])
     return None
 
 

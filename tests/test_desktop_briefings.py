@@ -11,6 +11,8 @@ from PIL import Image
 from engine import briefing_session, command, settings_store
 from engine import briefing_sources as web
 from engine import briefings as b
+from engine.context_interpreter import InterpretationResult
+from engine.intelligence_context import TurnIntelligenceContext
 from engine.interaction_state import get_interaction_state
 
 
@@ -87,6 +89,56 @@ def test_no_personal_search_or_command(text):
     assert b.interpret(text, enabled=True) is None
 
 
+@pytest.mark.parametrize("online", [False, True])
+@pytest.mark.parametrize("voice", [False, True])
+def test_greeting_with_today_reaches_chat(desktop, monkeypatch, online, voice):
+    events, searches, audio = desktop
+    settings_store.update_settings({"online_briefings": online})
+    message = "how are you today?"
+    answer = "All systems are running smoothly."
+    monkeypatch.setattr(
+        command, "build_turn_intelligence_context", lambda *a: TurnIntelligenceContext()
+    )
+    monkeypatch.setattr(
+        command, "interpret_query",
+        lambda text, **kw: InterpretationResult(text, text, "conversation", 1.0),
+    )
+    monkeypatch.setattr(command, "ask_llm", lambda prompt: answer)
+    monkeypatch.setattr(command, "extract_memories_from_turn", lambda *a, **kw: None)
+    monkeypatch.setattr(command.conversation_manager, "add_turn", lambda *a: None)
+    monkeypatch.setattr("engine.mongo_store.save_chat_turn", lambda *a, **kw: None)
+    monkeypatch.setattr(command, "_capture_pending_voice_reply", lambda *a: None)
+
+    command.allCommands(message, voice_input=voice, detected_language="en")
+
+    assert not searches
+    assert audio == [answer]
+    assert any(name == "assistantResponse" and args[0] == answer for name, args in events)
+
+
+@pytest.mark.parametrize("text", [
+    "Hey Jarvis, how are you feeling right now?",
+    "What is the date today?",
+    "Which applications are running right now?",
+    "Give me an update on my files today",
+])
+def test_time_alone_does_not_request_news(text):
+    assert b.interpret(text, enabled=False) is None
+    assert b.interpret(text, enabled=True) is None
+
+
+@pytest.mark.parametrize("text, subject", [
+    ("Latest news about India today", "India"),
+    ("Mars in the news right now", "Mars"),
+    ("Brief me on Beijing today", "Beijing"),
+    ("Give me an update on India right now", "India"),
+    ("How is the Beijing economy right now?", "Beijing economy"),
+    ("How is the economy of Beijing today?", "Beijing economy"),
+])
+def test_time_qualifies_an_explicit_news_request(text, subject):
+    assert b.interpret(text, enabled=True) == b.Request("news", subject)
+
+
 def test_voice_sequence_and_contextual_options(desktop, monkeypatch):
     events, searches, audio = desktop
     replies = iter(
@@ -132,12 +184,13 @@ def test_images_then_current_affairs_and_dismissal(desktop, monkeypatch):
 
 
 def test_explicit_consent_and_private_settings(desktop):
-    _, searches, _ = desktop
+    _, searches, audio = desktop
     settings_store._SETTINGS_PATH.unlink()
     assert settings_store.load_settings()["online_briefings"] is False
     assert settings_store.update_settings({"online_briefings": "true"})["online_briefings"] is False
     command.allCommands("Show me images of Paris")
     assert not searches
+    assert audio[0].startswith("Enable online briefings")
     assert command.briefingImage("old", 0) == ""
     assert b.interpret("Explain gravity", enabled=False) is None
 
