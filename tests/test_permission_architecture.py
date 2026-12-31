@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import sqlite3
 
+import pytest
+
 from engine.automation.actions import AutomationAction, RiskLevel, requires_confirmation
 from engine.automation import executor
 from engine.automation.audit import list_recent_audit_events, record_action_event
@@ -327,6 +329,56 @@ def test_authorization_normalization_handles_voice_punctuation():
 
     assert _normalize("I confirm!") == "i confirm"
     assert _normalize("CANCEL.") == "cancel"
+
+
+@pytest.mark.parametrize("replies,face_result,expected", [
+    (["yes", "go ahead"], None, False),
+    (["yes", "approved"], 1, True),
+    (["confirmed"], 0, False),
+    (["Yes, I confirm."], 1, True),
+    (["I don't approve"], None, False),
+])
+def test_critical_actions_still_need_explicit_consent_and_face(
+    monkeypatch, replies, face_result, expected
+):
+    from engine import command
+    from engine.automation import security
+    from engine.interaction_state import get_interaction_state
+
+    calls = []
+    answers = iter(replies)
+    monkeypatch.setattr(command, "speak", lambda text: None)
+    monkeypatch.setattr(command, "takecommand", lambda: next(answers))
+    monkeypatch.setattr(security.recognizer, "AuthenticateFace", lambda: calls.append("face") or face_result)
+    action = make_action("delete_file", {"path": "example.txt"})
+    assert security.request_authorization(action) is expected
+    assert calls == ([] if face_result is None else ["face"])
+    assert not get_interaction_state().has_state()
+
+
+@pytest.mark.parametrize("change", ["parameters", "dismissed"])
+def test_retry_does_not_authorize_a_changed_or_dismissed_request(monkeypatch, change):
+    from engine import command
+    from engine.automation import security
+    from engine.interaction_state import get_interaction_state
+
+    action = make_action("create_file", {"path": "example.txt"})
+    state = get_interaction_state()
+    replies = iter(["mumbled", "confirmed"])
+
+    def listen():
+        reply = next(replies)
+        if reply == "confirmed":
+            if change == "parameters":
+                action.parameters["path"] = "different.txt"
+            else:
+                state.clear()
+        return reply
+
+    monkeypatch.setattr(command, "speak", lambda text: None)
+    monkeypatch.setattr(command, "takecommand", listen)
+    assert not security.request_authorization(action, require_face=False)
+    assert not state.has_state()
 
 
 def test_admin_never_policy_blocks_elevation_dispatch(monkeypatch, tmp_path):

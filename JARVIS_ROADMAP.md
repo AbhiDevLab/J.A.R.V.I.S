@@ -454,6 +454,7 @@ Wake-word interruption remains the default. The optional adapter uses one microp
 ## Phase 9.5 — Screen understanding
 
 - [x] Recognize explicit visual questions and capture one primary-screen image after opt-in, authentication and one-time confirmation
+- [x] Accept natural approval phrases and ask once more after unclear speech. Tested with simulated voice replies and screen captures, including “confirmed” and explicit refusals.
 - [x] Send images only to the configured OmniRoute vision model with no client-side redirect, retry or text-model fallback
 - [ ] Check a real screen question and permission refusal on the target PC
 

@@ -90,6 +90,76 @@ def test_both_sources_require_opt_in_and_single_operation_confirmation(visual):
     assert not get_interaction_state().has_state()
 
 
+@pytest.mark.parametrize("reply", [
+    "Confirmed.", ("Yes, I confirm!", "en"), "Approved", "I approve", "Permission granted",
+    "Yes!", "Yeah", "Yep", "Sure", "OK", "Okay, proceed.", "Go ahead", "Yes, please.",
+    "Jarvis, go ahead please!", "Do it", "Please proceed", "Affirmative", "Allow it",
+    "Yes, sure.", "You may go ahead", "I accept", "Certainly", "Yes please go ahead",
+    "हाँ", "जी हां।", "हाँ कर दो", "ठीक है",
+])
+def test_display_permission_accepts_clear_replies_once(visual, monkeypatch, reply):
+    settings_store.update_settings({"vision_screen": True})
+    monkeypatch.setattr(command, "takecommand", lambda: visual.append(("listen",)) or reply)
+    command.allCommands("What's on my display?")
+    assert [e[0] for e in visual if e[0] in {"listen", "capture", "post"}] == [
+        "listen", "capture", "post",
+    ]
+    assert not get_interaction_state().has_state()
+
+
+def test_display_reprompts_after_misheard_speech_without_replaying_request(visual, monkeypatch):
+    settings_store.update_settings({"vision_screen": True})
+    replies = iter(["Gonna song", "confirmed"])
+
+    def listen():
+        visual.append(("listen", get_interaction_state().state_type))
+        return next(replies)
+
+    monkeypatch.setattr(command, "takecommand", listen)
+    command.allCommands("What's on my display?")
+    assert [e for e in visual if e[0] in {"listen", "capture"}] == [
+        ("listen", "authorization_confirmation"), ("listen", "authorization_confirmation"),
+        ("capture", "screen"),
+    ]
+    assert len([e for e in visual if e[0] == "post"]) == 1
+    assert any(e[0] == "say" and "again" in e[1] for e in visual)
+    assert not get_interaction_state().has_state()
+
+
+def test_permission_cannot_carry_over_to_another_image(visual, monkeypatch):
+    settings_store.update_settings({"vision_screen": True, "vision_camera": True})
+    replies = iter(["Okay, go ahead", "No."])
+    monkeypatch.setattr(command, "takecommand", lambda: next(replies))
+    command.allCommands("What's on my display?")
+    command.allCommands("Look through my webcam")
+    assert [e[1] for e in visual if e[0] == "capture"] == ["screen"]
+    assert len([e for e in visual if e[0] == "post"]) == 1
+    assert not get_interaction_state().has_state()
+
+
+@pytest.mark.parametrize("replies", [
+    ["No thanks"], ["Don't confirm"], ["Please don't."], ["I do not approve."],
+    ["Not confirmed"], ["Confirmed, but cancel"], ["yes, no"], ["wait"], ["Never mind"],
+    ["नहीं"], ["हाँ, मत करो।"], [""], ["maybe", "cancel"], ["confined", "confirming?"],
+    ["can you confirm", "yes and open Chrome"], ["yes, but only if offline", "I guess so"],
+])
+def test_uncertain_or_refused_display_permission_never_captures(visual, monkeypatch, replies):
+    settings_store.update_settings({"vision_screen": True})
+    answers = iter(replies)
+
+    def listen():
+        visual.append(("listen",))
+        return next(answers, "confirm")
+
+    monkeypatch.setattr(command, "takecommand", listen)
+    command.allCommands("What's on my display?")
+    assert visual.count(("listen",)) == len(replies)
+    assert not any(e[0] in {"capture", "post"} for e in visual)
+    cancellations = [e[1] for e in visual if e[0] == "say" and "cancelled" in e[1].lower()]
+    assert len(cancellations) == 1 and "no image" in cancellations[0].lower()
+    assert not get_interaction_state().has_state()
+
+
 @pytest.mark.parametrize("block", ["disabled", "partial", "denied", "unauthenticated",
                                    "missing_model", "audit", "revoked"])
 def test_blocked_request_never_captures_or_sends(visual, monkeypatch, block):

@@ -34,12 +34,15 @@ With OmniRoute already running, use `python run.py --list-models` from the deskt
 
 Set `OMNIROUTE_VISION_MODEL` in the desktop `.env` to the exact ID that supports image input, without the label. Leave `OMNIROUTE_MODEL` unchanged and restart JARVIS. For comparisons the model must accept two images in one request. Leave `JARVIS_CAMERA_INDEX=0` unless the desired camera has a different OpenCV index.
 
-The two permissions under **Settings → Visual questions** start off. Each request also requires a fresh spoken “confirm”. JARVIS sends the question and one JPEG per requested source through OmniRoute. Your provider may receive or retain these images. The assistant keeps the pictures in memory only, does not add visual answers to conversation history or long-term memory and never runs instructions from them.
+The two permissions under **Settings → Visual questions** start off. Each request needs a fresh spoken approval. You can say “confirmed”, “yes”, “approved”, “go ahead” or “हाँ”. JARVIS asks once more if it hears an unclear phrase. A refusal, silence or a second unclear reply cancels the request before capture.
+
+After approval, JARVIS sends the question and one JPEG per requested source through OmniRoute. Your provider may receive or retain these images. The assistant keeps the pictures in memory only, does not add visual answers to conversation history or long-term memory and never runs instructions from them.
 
 | Check | Request | Expected behavior |
 | --- | --- | --- |
 | Disabled | “Read my screen” | Instructions to enable screen access. No capture. |
-| Cancel | Enable screen access, ask again and say “cancel” | No capture or provider request. |
+| Cancel | Enable screen access, ask again and say “don't confirm” | One cancellation message. No capture or provider request. |
+| Clarify | Show a harmless Calculator result on the primary screen. Ask “What's on my display?”, say “maybe”, then “confirmed” when prompted again | No capture until the second reply. One screenshot and one provider request. |
 | Screen | “Read my screen and explain the error” | One primary-screen image after confirmation. Keep the target visible. |
 | Camera | Enable the camera and ask “Look through my camera and describe this object” | One image after confirmation. Camera light goes out after capture. |
 | Both | “Compare my screen with my camera and tell me whether the two labels match” | Both permissions and one confirmation. One request with two labeled images. |

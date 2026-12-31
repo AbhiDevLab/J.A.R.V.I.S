@@ -150,4 +150,7 @@ def handle_question(question, language, sources, ready, execute):
     action = AutomationAction("inspect_visual", {
         "sources": sources, "question": question, "model": model, "language": language,
     }, RiskLevel.MEDIUM)
-    return execute(action).get("message") or "The visual request was cancelled."
+    result = execute(action)
+    if result.get("cancelled") and not result.get("error_code"):
+        return "Cancelled. No image was captured or sent."
+    return result.get("message") or "The visual request was cancelled."

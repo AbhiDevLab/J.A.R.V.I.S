@@ -415,6 +415,8 @@ Executor
 
 The LLM cannot directly bypass the authorization layer.
 
+For screen, camera and other voice-only permissions, try “confirmed”, “approved”, “yes”, “go ahead” or “हाँ”. JARVIS checks the whole reply locally and asks once more if the words are unclear. Say “no” or “cancel” to stop immediately. Silence also cancels. Critical operations such as deleting files still require explicit approval (“I confirm” or “approved”) and face authentication. Approval applies only to the requested operation.
+
 For protected actions:
 
 ~~~text
