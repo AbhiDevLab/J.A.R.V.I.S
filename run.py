@@ -199,6 +199,13 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--list-models"]:
         list_models()
         sys.exit(0)
+    if sys.argv[1:] == ["--test-vision"]:
+        from engine.vision import check_vision_route
+
+        print("Testing the configured model with a generated image only. No screen or camera capture.")
+        ok, message = check_vision_route()
+        print(("VISION OK - " if ok else "VISION FAILED - ") + message)
+        sys.exit(0 if ok else 1)
     ensure_omniroute()
     # Shared, level-triggered events avoid a global Windows keyboard shortcut.
     interrupt, speaking, busy, continuous, paused, ready, wake, shutdown = (

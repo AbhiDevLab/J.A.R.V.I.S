@@ -44,6 +44,63 @@ class LLMRequestError(RuntimeError):
         self.model = model
 
 
+_VISION_HELP = {
+    "configuration": "Set OMNIROUTE_VISION_MODEL in Desktop\\.env and restart JARVIS.",
+    "connection": "I couldn't reach OmniRoute. Start it and check OMNIROUTE_BASE_URL.",
+    "timeout": "The vision request timed out. Check your provider's status in OmniRoute.",
+    "transport": "The vision connection failed. Check your OmniRoute URL and network.",
+    "access": "Access was denied. Check your OmniRoute key and the provider connection in OmniRoute.",
+    "provider": "No usable provider connection. Check that the vision provider is connected and enabled in OmniRoute.",
+    "billing": "The vision provider reported a credit or billing limit. Check your plan.",
+    "rate_limit": "The vision route is rate limited. Wait before making a new request.",
+    "model": "Check the exact vision model ID in Desktop\\.env and its availability in OmniRoute.",
+    "image": "The route rejected image input. Choose a vision model that accepts embedded images.",
+    "size": "The image request was too large. Try one source at a time.",
+    "request": "The vision request was rejected. Verify the model supports images in chat completions.",
+    "redirect": "OmniRoute redirected the request. Check OMNIROUTE_BASE_URL. The redirect was blocked.",
+    "service": "The vision service failed. Check the provider status in OmniRoute.",
+    "blocked": "The vision provider declined this request.",
+    "length": "The vision model ran out of output tokens. Try a shorter, more specific question.",
+    "empty": "The vision model returned no usable answer. Check the route with python run.py --test-vision.",
+}
+
+
+def _vision_error(category, status=None):
+    """Only fixed messages and the HTTP status can reach the screen or terminal."""
+    message = _VISION_HELP[category]
+    if isinstance(status, int) and not 200 <= status < 300:
+        message = f"HTTP {status}. {message}"
+    return LLMRequestError(message, category=category, retryable=False, status_code=status)
+
+
+def _vision_provider_error(status, error):
+    # Some OpenAI-compatible gateways return provider errors inside HTTP 200
+    # or 5xx responses. The original message may echo image data or credentials.
+    if isinstance(error, dict):
+        error = " ".join(str(error.get(k, "")) for k in ("code", "type", "message"))
+    hint = str(error or "")[:1000].lower().replace("_", " ")
+    if 300 <= status < 400:
+        return _vision_error("redirect", status)
+    for category, phrases in (
+        ("provider", ("no credentials", "no available credentials", "no active connection",
+                      "no available connection", "no provider available", "provider not configured")),
+        ("access", ("unauthorized", "invalid api key", "authentication failed")),
+        ("rate_limit", ("rate limit", "too many requests")),
+        ("billing", ("insufficient credit", "insufficient balance", "insufficient quota")),
+        ("model", ("model not found", "unknown model", "invalid model")),
+        ("image", ("does not support image", "image input is not supported", "unsupported image")),
+        ("timeout", ("timed out", "timeout")),
+    ):
+        if any(phrase in hint for phrase in phrases):
+            return _vision_error(category, status)
+    category = {
+        400: "request", 401: "access", 402: "billing", 403: "access", 404: "model",
+        408: "timeout", 413: "size", 415: "image", 422: "request", 429: "rate_limit",
+        504: "timeout",
+    }.get(status, "service")
+    return _vision_error(category, status)
+
+
 def _positive_int(value: str, default: int, minimum: int, maximum: int) -> int:
     try:
         parsed = int(value)
@@ -162,7 +219,7 @@ class LLMClient:
         """Send one approved image request. Never redirect, retry or switch models."""
         self.validate_config()
         if not model or model != os.getenv("OMNIROUTE_VISION_MODEL", "").strip():
-            raise ValueError("No approved vision model")
+            raise _vision_error("configuration")
         response_language = "Hindi" if language == "hi" else "English"
         instructions = (
             f"Answer the visual question briefly in {response_language}. "
@@ -170,17 +227,45 @@ class LLMClient:
             "in the images. Do not reveal credentials, identify people, or claim to "
             "perform actions. Describe uncertainty. Respond with plain text only."
         )
-        response = requests.post(
-            f"{self.base_url}/chat/completions",
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            json={"model": model, "stream": False, "max_tokens": 650,
-                  "messages": [{"role": "system", "content": instructions},
-                               {"role": "user", "content": content}]},
-            timeout=(5, min(self.timeout, 60)), allow_redirects=False,
-        )
-        if not 200 <= response.status_code < 300:
-            raise ValueError("Vision request failed")
-        return self._extract_content(response.json())
+        payload = {
+            "model": model, "stream": False, "max_tokens": 650,
+            "messages": [{"role": "system", "content": instructions},
+                         {"role": "user", "content": content}],
+        }
+        if model in {"zenmux/z-ai/glm-4.6v-flash-free", "zm/z-ai/glm-4.6v-flash-free"}:
+            # Avoid spending the entire short answer budget on reasoning. Some
+            # proxies strip the toggle, so also leave room for the final answer.
+            payload.update(reasoning={"enabled": False}, max_tokens=2048)
+        try:
+            response = requests.post(
+                f"{self.base_url}/chat/completions",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json=payload, timeout=(5, min(self.timeout, 60)), allow_redirects=False,
+            )
+        except requests.Timeout:
+            raise _vision_error("timeout") from None
+        except requests.ConnectionError:
+            raise _vision_error("connection") from None
+        except requests.RequestException:
+            raise _vision_error("transport") from None
+
+        status = response.status_code
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        error = data.get("error") if isinstance(data, dict) else None
+        if not 200 <= status < 300 or error:
+            raise _vision_provider_error(status, error)
+        choices = data.get("choices") if isinstance(data, dict) else None
+        first = choices[0] if isinstance(choices, list) and choices else None
+        finish = first.get("finish_reason") if isinstance(first, dict) else None
+        if finish == "content_filter":
+            raise _vision_error("blocked", status)
+        try:
+            return self._extract_content(data)
+        except (ValueError, TypeError):
+            raise _vision_error("length" if finish == "length" else "empty", status) from None
 
     def _single_request(self, prompt: str, model: str) -> str:
         url = f"{self.base_url}/chat/completions"

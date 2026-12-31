@@ -913,7 +913,9 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 
 **Visual questions** require an image-capable `OMNIROUTE_VISION_MODEL` in the local `.env` file. Screen and camera access start disabled. Enable each source separately in **Settings → Visual questions**. After a fresh spoken confirmation, JARVIS sends one image per requested source through OmniRoute. The images may leave your computer.
 
-See the [Windows setup and validation guide](docs/phase-9-windows.md) for the remaining checks.
+With OmniRoute running, use `python run.py --test-vision` to check image input without sharing your desktop. JARVIS sends a generated test card once and checks the digits in the reply. A live screen question captures only what is visible on the primary display at approval time.
+
+See the [Windows setup and validation guide](docs/phase-9-windows.md) for troubleshooting and the remaining checks.
 
 ### Phase 8 objective
 

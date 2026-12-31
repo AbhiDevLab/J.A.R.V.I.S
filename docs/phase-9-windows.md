@@ -3,9 +3,9 @@
 Use the `test-jarvis` branch in the existing Python 3.11 environment. Leave Phase 8 validation unchanged. Use a blank desktop and a non-sensitive object for visual checks. Close private windows and notifications first.
 
 ```bat
-cd /d C:\Dev\Web\J.A.R.V.I.S
+cd /d C:\Dev\Web\J.A.R.V.I.S\Desktop
 git switch test-jarvis
-git pull --ff-only origin test-jarvis
+git fetch origin && git merge --ff-only origin/test-jarvis
 envjarvis\Scripts\activate
 python -m pytest -q
 python run.py
@@ -34,6 +34,16 @@ With OmniRoute already running, use `python run.py --list-models` from the deskt
 
 Set `OMNIROUTE_VISION_MODEL` in the desktop `.env` to the exact ID that supports image input, without the label. Leave `OMNIROUTE_MODEL` unchanged and restart JARVIS. For comparisons the model must accept two images in one request. Leave `JARVIS_CAMERA_INDEX=0` unless the desired camera has a different OpenCV index.
 
+Before sharing a screen, run `python run.py --test-vision` with OmniRoute running. It makes one request to the selected vision model using a generated five-digit image. This may use provider quota. It never opens the desktop, camera or microphone. `VISION OK` means the returned digits matched. You still need to test real screen capture separately.
+
+| Result | Next check |
+| --- | --- |
+| Connection failure | Start OmniRoute and verify the API base URL in the desktop checkout. |
+| Access denied or no provider connection | Check the OmniRoute key and the selected provider's connection in the dashboard. A listed model can still lack working credentials. |
+| Unknown model or unsupported image | Check the full model ID, including its provider prefix. The route must accept embedded JPEGs through chat completions. |
+| Rate limit or timeout | Check provider availability and quota. Wait before running another generated-image test. |
+| Empty answer or unmatched digits | Check image support and the model's output limit. Changing models requires editing `OMNIROUTE_VISION_MODEL` and restarting JARVIS. |
+
 The two permissions under **Settings → Visual questions** start off. Each request needs a fresh spoken approval. You can say “confirmed”, “yes”, “approved”, “go ahead” or “हाँ”. JARVIS asks once more if it hears an unclear phrase. A refusal, silence or a second unclear reply cancels the request before capture.
 
 After approval, JARVIS sends the question and one JPEG per requested source through OmniRoute. Your provider may receive or retain these images. The assistant keeps the pictures in memory only, does not add visual answers to conversation history or long-term memory and never runs instructions from them.
@@ -43,7 +53,7 @@ After approval, JARVIS sends the question and one JPEG per requested source thro
 | Disabled | “Read my screen” | Instructions to enable screen access. No capture. |
 | Cancel | Enable screen access, ask again and say “don't confirm” | One cancellation message. No capture or provider request. |
 | Clarify | Show a harmless Calculator result on the primary screen. Ask “What's on my display?”, say “maybe”, then “confirmed” when prompted again | No capture until the second reply. One screenshot and one provider request. |
-| Screen | “Read my screen and explain the error” | One primary-screen image after confirmation. Keep the target visible. |
+| Screen | “Read my screen and explain the error” | One primary-screen image after confirmation. Keep the target visible beside JARVIS. Hidden windows and later changes are outside this snapshot. |
 | Camera | Enable the camera and ask “Look through my camera and describe this object” | One image after confirmation. Camera light goes out after capture. |
 | Both | “Compare my screen with my camera and tell me whether the two labels match” | Both permissions and one confirmation. One request with two labeled images. |
 | Failure | Disable a requested source or choose an unavailable camera | No partial image upload. A clear error or permission message. |

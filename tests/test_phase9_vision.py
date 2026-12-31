@@ -79,6 +79,7 @@ def test_both_sources_require_opt_in_and_single_operation_confirmation(visual):
     assert len(posts) == 1 and posts[0]["allow_redirects"] is False
     payload = posts[0]["json"]
     assert payload["model"] == "my/visual-model"
+    assert "reasoning" not in payload and payload["max_tokens"] == 650
     assert "tools" not in payload
     images = [item["image_url"]["url"] for item in payload["messages"][1]["content"]
               if item["type"] == "image_url"]
@@ -194,6 +195,44 @@ def test_vision_failure_has_no_fallback_or_sensitive_exception_text(visual, monk
     assert len(calls) == 1
     assert "private_image_data" not in str(visual)
     assert any(e[0] == "receiverText" and "vision model" in e[1] for e in visual)
+
+
+@pytest.mark.parametrize("status,body,expected", [
+    (401, {}, "Access was denied"), (403, {}, "Access was denied"),
+    (402, {}, "billing"), (404, {}, "model ID"), (413, {}, "too large"),
+    (429, {}, "rate limited"), (503, {}, "service failed"), (504, {}, "timed out"),
+    (307, {}, "redirect"), (422, {}, "rejected"),
+    (400, {"error": {"message": "Model does not support image input private-data"}}, "image input"),
+    (503, {"error": "No credentials for provider private-data"}, "provider connection"),
+    (200, {"error": {"code": "rate_limit_exceeded", "message": "private-data"}}, "rate limited"),
+    (200, {"choices": [{"finish_reason": "length", "message": {
+        "reasoning_content": "private-data", "content": ""}}]}, "out of output tokens"),
+    (200, {"choices": [{"finish_reason": "content_filter"}]}, "declined"),
+    (200, {"choices": []}, "no usable answer"), (502, None, "service failed"),
+])
+def test_vision_diagnostic_is_safe_specific_and_one_shot(visual, monkeypatch, status, body, expected, capsys):
+    settings_store.update_settings({"vision_screen": True})
+    calls = []
+
+    def parse():
+        if body is None:
+            raise ValueError("private-data")
+        return body
+
+    def post(url, **kwargs):
+        calls.append(kwargs["json"]["model"])
+        return SimpleNamespace(status_code=status, json=parse)
+
+    monkeypatch.setattr(llm_client.requests, "post", post)
+    command.allCommands("What's on my display?")
+    assert calls == ["my/visual-model"]
+    messages = [e[1] for e in visual if e[0] == "receiverText"]
+    assert len(messages) == 1 and expected in messages[0]
+    if status >= 300:
+        assert f"HTTP {status}" in messages[0]
+    log = capsys.readouterr()
+    assert not any(value in str(visual) + log.out + log.err
+                   for value in ("private-data", "test-only", "base64,"))
 
 
 def test_camera_released_when_no_frames(monkeypatch):

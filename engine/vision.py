@@ -6,7 +6,7 @@ from io import BytesIO
 import os
 import re
 
-from engine.llm_client import get_llm_client
+from engine.llm_client import LLMRequestError, get_llm_client
 from engine.settings_store import load_settings
 
 
@@ -79,15 +79,54 @@ def _capture(source):
         camera.release()
 
 
+def _jpeg_url(image):
+    image.thumbnail((1600, 1600))
+    with BytesIO() as output:
+        with image.convert("RGB") as rgb:
+            rgb.save(output, "JPEG", quality=85, exif=b"")
+        if output.tell() > 3_000_000:
+            raise ValueError("Image too large")
+        return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
+
+
 def _image_url(source):
     with _capture(source) as image:
-        image.thumbnail((1600, 1600))
-        with BytesIO() as output:
-            with image.convert("RGB") as rgb:
-                rgb.save(output, "JPEG", quality=85, exif=b"")
-            if output.tell() > 3_000_000:
-                raise ValueError("Image too large")
-            return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
+        return _jpeg_url(image)
+
+
+def check_vision_route():
+    """Test a generated card only. No desktop, camera, history or user images."""
+    import random
+    from PIL import Image, ImageDraw, ImageFont
+
+    model = os.getenv("OMNIROUTE_VISION_MODEL", "").strip()
+    if not model:
+        return False, "Set OMNIROUTE_VISION_MODEL in Desktop\\.env before testing."
+    digits = "".join(random.sample("123456789", 5))
+    try:
+        font = ImageFont.load_default(size=112)
+    except TypeError:  # Pillow 10.0 lacks scalable default fonts.
+        try:
+            font = ImageFont.truetype("arial.ttf" if os.name == "nt" else "DejaVuSans.ttf", 112)
+        except OSError:
+            return False, "Could not draw the test card. Install Pillow 10.1 or newer."
+    with Image.new("RGB", (640, 240), "white") as card:
+        ImageDraw.Draw(card).text((320, 120), digits, font=font, fill="black", anchor="mm")
+        url = _jpeg_url(card)
+    content = [
+        {"type": "text", "text": "Read the five digits in this test image. Reply with the digits only."},
+        {"type": "image_url", "image_url": {"url": url}},
+    ]
+    try:
+        answer = get_llm_client().ask_visual(content, model, "en")
+    except LLMRequestError as exc:
+        return False, str(exc)
+    except Exception:
+        return False, "Unexpected vision request failure. Check the configured OmniRoute connection."
+    # Never echo provider output. Only a correct reading proves a visual round trip.
+    if re.sub(r"\D", "", answer) != digits:
+        return False, "A reply arrived, but it did not match the test image. Check image support for this route."
+    return True, "The model read the generated image correctly."
 
 
 def _failure(message, code):
@@ -131,8 +170,10 @@ def inspect_visual(action):
         return _failure("Visual access changed. Request cancelled.", "visual_access_changed")
     try:
         response = client.ask_visual(content, model, params.get("language", "en"))
+    except LLMRequestError as exc:
+        return _failure(str(exc), f"vision_{exc.category}")
     except Exception:
-        return _failure("I couldn't analyze the image. Check the vision model and OmniRoute connection.",
+        return _failure("Check the vision model with python run.py --test-vision in the desktop folder.",
                         "vision_provider_failed")
     return {"success": True, "message": response[:4000]}
 
