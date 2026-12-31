@@ -197,6 +197,17 @@ time { color: var(--muted); font-weight: 400; font-size: .8rem }
 .message th { background: #12304b }
 .message blockquote { padding-left: 1em; border-left: 3px solid var(--blue) }
 .message button, .message-meta button { background-color: #132b42; font-size: .8rem; min-height: 32px; margin-left: auto }
+.chat-choices { display: grid; gap: .45rem; margin-top: .9rem; grid-template-columns: minmax(0,1fr) }
+.chat-choices button {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; text-align: left;
+  padding: .65rem .85rem; gap: .75rem; background: #102337; border-color: var(--line);
+}
+.chat-choices span { color: var(--cyan); font-variant-numeric: tabular-nums }
+.chat-choices strong { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 500 }
+@media (max-width: 640px) {
+  .chat-choices button { grid-template-columns: auto minmax(0,1fr); row-gap: .2rem }
+  .chat-choices time { grid-column: 2 }
+}
 button.copied { color: #71ebc5; background-color: #164039 }
 button.copied::after { content: "✓" }
 

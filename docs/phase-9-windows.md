@@ -30,7 +30,9 @@ If the test runner is missing, install it with `python -m pip install pytest`. T
 
 ## 9.5–9.7 • Screen, camera and combined questions
 
-Set `OMNIROUTE_VISION_MODEL` in your local `.env` to an image-capable model ID already available in OmniRoute, then restart. For comparisons the model must accept two images in one request. Leave `JARVIS_CAMERA_INDEX=0` unless the desired camera has a different OpenCV index.
+With OmniRoute already running, use `python run.py --list-models` from the desktop checkout. This lists the configured endpoint's model IDs without starting the assistant or sending an image. The `[image input]` label means the endpoint advertises image support. Some routes omit capability metadata, so check unmarked IDs with the provider.
+
+Set `OMNIROUTE_VISION_MODEL` in the desktop `.env` to the exact ID that supports image input, without the label. Leave `OMNIROUTE_MODEL` unchanged and restart JARVIS. For comparisons the model must accept two images in one request. Leave `JARVIS_CAMERA_INDEX=0` unless the desired camera has a different OpenCV index.
 
 The two permissions under **Settings → Visual questions** start off. Each request also requires a fresh spoken “confirm”. JARVIS sends the question and one JPEG per requested source through OmniRoute. Your provider may receive or retain these images. The assistant keeps the pictures in memory only, does not add visual answers to conversation history or long-term memory and never runs instructions from them.
 

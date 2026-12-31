@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import speech_recognition as sr
 import eel
 
-from engine import duplex, vision, briefings, briefing_session
+from engine import duplex, vision, briefings, briefing_session, chat_recall
 from engine.wake_word import (
     should_pause_hotword as _should_pause_hotword,
     route_hotword_activation as _route_hotword_activation,
@@ -272,6 +272,8 @@ def set_assistant_ready(ready=True):
 
     if not _assistant_ready:
         _presentation.clear()
+        if get_interaction_state().state_type == chat_recall.STATE:
+            get_interaction_state().clear()
         setContinuousListening(False)
         return {"success": True, "enabled": False}
 
@@ -424,6 +426,13 @@ def saveSettings(settings):
 
 
 @eel.expose
+def cancelChatChoices():
+    state = get_interaction_state()
+    if state.state_type == chat_recall.STATE:
+        state.clear()
+
+
+@eel.expose
 def getConversationHistory(limit=20):
     """Return recent saved conversations for the history UI."""
     try:
@@ -445,32 +454,23 @@ def loadConversation(conversation_id):
     while ConversationManager keeps only recent turns for LLM context.
     """
     try:
-        from engine.conversation import (
-            load_conversation,
-            load_saved_conversation,
-        )
+        from engine.conversation import load_saved_conversation
 
-        if not conversation_id:
+        if not isinstance(conversation_id, str) or not conversation_id:
             return {
                 "success": False,
                 "conversation_id": "",
                 "messages": [],
             }
 
-        loaded = load_conversation(
-            conversation_id
-        )
-
-        if not loaded:
+        # Both the active context and the viewer must use the same snapshot.
+        turns = load_saved_conversation(conversation_id)
+        if not conversation_manager.load_conversation(conversation_id, turns=turns):
             return {
                 "success": False,
                 "conversation_id": conversation_id,
                 "messages": [],
             }
-
-        turns = load_saved_conversation(
-            conversation_id
-        )
 
         # Pending selections/clarifications belong to the previous live turn,
         # not to a conversation loaded from history.
@@ -1063,6 +1063,42 @@ def _run_command(message, voice_input, detected_language):
                 )
                 break
 
+            # Resolve only the user's literal words. History titles and replies
+            # to this picker must never be interpreted as desktop commands.
+            pending = get_interaction_state()
+            if (_assistant_ready and retry_resolution is None
+                    and raw_transcript == str(query).strip()):
+                recall = chat_recall.resolve(
+                    raw_transcript, pending, conversation_manager.conversation_id,
+                    getConversationHistory,
+                )
+                if recall:
+                    _presentation.clear()
+                    prompt = recall.prompt
+                    if recall.selected:
+                        result = loadConversation(recall.selected["conversation_id"])
+                        if result["success"]:
+                            _safe_display("resumeSavedChat", recall.selected["title"], result)
+                            speak("I've reopened that conversation.", display=False,
+                                  language="en", respect_voice_setting=True)
+                        else:
+                            prompt = "I couldn't reopen that conversation. Try opening it from History."
+                    if recall.choices:
+                        _safe_display("showChatChoices", prompt, list(recall.choices))
+                    if prompt:
+                        speak(prompt, display=not recall.choices, language="en",
+                              respect_voice_setting=True)
+                    record_interaction_trace(
+                        trace_id, "turn_completed",
+                        route="clarification" if recall.choices else "conversation",
+                        outcome="clarification" if recall.choices else "success",
+                        latency_ms=(time.perf_counter() - trace_started_at) * 1000.0,
+                    )
+                    if recall.choices and continue_with_pending_reply():
+                        if _assistant_ready and pending.state_type == chat_recall.STATE:
+                            continue
+                    break
+
             # Require an explicit user request. An interpreted command, image
             # response, or implicit retry cannot silently request a capture.
             sources = vision.requested_sources(raw_transcript)
@@ -1081,7 +1117,6 @@ def _run_command(message, voice_input, detected_language):
 
             # Briefings use the original utterance only. A pending permission,
             # file selection or retry always keeps precedence over short replies.
-            pending = get_interaction_state()
             request = None
             if (_assistant_ready and not pending.has_state() and retry_resolution is None
                     and raw_transcript == str(query).strip()):

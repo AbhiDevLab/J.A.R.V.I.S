@@ -22,7 +22,7 @@ def serve(port, directory):
     import eel
     from PIL import Image
 
-    from engine import briefing_session, briefing_sources, command, settings_store
+    from engine import briefing_session, briefing_sources, command, conversation, settings_store
 
     settings_store._SETTINGS_PATH = Path(directory) / "settings.json"
     settings_store.update_settings({"online_briefings": True})
@@ -74,9 +74,20 @@ def serve(port, directory):
     briefing_sources.lookup = lookup
     briefing_session.preview = lambda *a: data
     command._tts_speak = speak
+    command.getConversationHistory = lambda limit: [
+        {"conversation_id": "editor", "title": "Notes <b>in Notepad</b>",
+         "updated_at": "2026-11-12T07:19:12Z"},
+        {"conversation_id": "browser", "title": "Chrome processes",
+         "updated_at": "2026-11-11T07:18:48Z"},
+    ]
+    conversation.load_saved_conversation = lambda cid: [
+        {"user_text": "Earlier question", "assistant_text": "Saved answer for " + cid}
+    ]
 
     def handle(text=""):
         allowed = {
+            "Do we have context to prior conversations we had?",
+            "The second one",
             "What do we know about Bruce Wayne?",
             "Show images of Donkey from Shrek",
             "Now Shrek",
@@ -96,6 +107,8 @@ def serve(port, directory):
     eel.expose("init")(lambda: eel.hideStart() and True)
     eel.expose("allCommands")(handle)
     for operation in (
+        command.cancelChatChoices,
+        command.loadConversation,
         command.controlBriefing,
         command.briefingImage,
         command.getSettings,
@@ -180,6 +193,23 @@ def check(port, server):
         expect(el("#MicBtn")).to_be_enabled()
         send("Brief me on Outage")
         expect(el("#NoticeText")).to_contain_text("No matching article")
+        page.keyboard.press("Escape")
+        question = "Do we have context to prior conversations we had?"
+        send(question)
+        expect(el(".chat-choices button")).to_have_count(2)
+        expect(el(".chat-choices strong").first).to_have_text("Notes <b>in Notepad</b>")
+        expect(el(".chat-choices b")).to_have_count(0)
+        expect(el(".chat-choices time").first).to_have_attribute("datetime", "2026-11-12T07:19:12.000Z")
+        page.set_viewport_size({"width": 360, "height": 720})
+        expect(el(".chat-choices button").last).to_be_in_viewport()
+        send("The second one")
+        expect(el("#ConversationViewerTitle")).to_have_text("Chrome processes")
+        expect(el("#ConversationViewerBody")).to_contain_text("Saved answer for browser")
+        el("#ConversationChatbox").fill(question)
+        el("#ConversationChatbox").press("Enter")
+        expect(el("#ConversationViewerBody .chat-choices button")).to_have_count(1)
+        el(".chat-choices button").first.click()
+        expect(el("#ConversationViewerBody")).to_contain_text("Saved answer for editor")
         assert not errors, errors
         browser.close()
 

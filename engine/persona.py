@@ -38,7 +38,9 @@ def build_jarvis_prompt(
 {JARVIS_PERSONA_PROMPT}
 
 CONVERSATION CONTEXT:
-{context_section or "No previous conversation context is available."}
+{context_section or "No earlier turns are loaded in this chat."}
+This context only describes what is loaded. Other chats may be saved in History.
+If a reference to an earlier chat is unclear, ask which conversation the user means.
 
 LANGUAGE BEHAVIOR:
 - The user's detected speech language is: {language_name}.

@@ -48,7 +48,8 @@ class InteractionState:
 
     def as_context(self) -> str:
         """Return a compact, non-sensitive description for interpretation."""
-        if not self.has_state():
+        # History choices are resolved locally. Never inject saved titles or IDs.
+        if not self.has_state() or self.state_type == "chat_recall":
             return ""
 
         lines = [

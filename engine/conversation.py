@@ -76,6 +76,8 @@ class ConversationManager:
     def load_conversation(
         self,
         conversation_id: str,
+        *,
+        turns: List[Dict[str, Any]] | None = None,
     ) -> bool:
         """
         Load an existing persisted conversation and make it
@@ -88,18 +90,14 @@ class ConversationManager:
             return False
 
         try:
-            from engine.mongo_store import get_conversation
-
-            turns = get_conversation(
-                conversation_id
-            )
+            if turns is None:
+                from engine.mongo_store import get_conversation
+                turns = get_conversation(conversation_id)
 
             if not turns:
                 return False
 
-            self.conversation_id = conversation_id
-            self._messages.clear()
-            self._summary = ""
+            messages = []
 
             for turn in turns:
                 user_text = turn.get(
@@ -113,7 +111,7 @@ class ConversationManager:
                 )
 
                 if user_text:
-                    self._messages.append(
+                    messages.append(
                         {
                             "role": "user",
                             "content": str(user_text),
@@ -121,13 +119,18 @@ class ConversationManager:
                     )
 
                 if assistant_text:
-                    self._messages.append(
+                    messages.append(
                         {
                             "role": "assistant",
                             "content": str(assistant_text),
                         }
                     )
 
+            if not messages:
+                return False
+            self.conversation_id = conversation_id
+            self._messages = messages
+            self._summary = ""
             self._trim_messages()
 
             return True

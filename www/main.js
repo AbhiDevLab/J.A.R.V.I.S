@@ -71,6 +71,11 @@ window.openConversationViewer = openConversationViewer;
 window.closeConversationViewer = closeConversationViewer;
 
 function back() {
+  const choices = document.querySelector(".chat-choices");
+  if (choices && !briefing.open) {
+    choices.remove();
+    bounded(eel.cancelChatChoices()()).catch(() => notice("Couldn't dismiss the conversation list."));
+  }
   if (briefing.open) briefing.close();
   else if (!viewer.hidden) closeConversationViewer();
   else if (!response.hidden) {
@@ -155,6 +160,47 @@ function openHistorySidebar() {
   byId("SearchHistory").focus();
   if (!state.switching) refreshConversationHistory();
 }
+function showChatChoices(prompt, items) {
+  if (desktop.hidden) return;
+  assistantResponse(prompt);
+  const list = document.createElement("div");
+  list.className = "chat-choices";
+  list.setAttribute("role", "group");
+  list.setAttribute("aria-label", "Recent saved conversations");
+  items.forEach((item, index) => {
+    const row = document.createElement("button");
+    row.type = "button";
+    const number = document.createElement("span");
+    number.textContent = index + 1;
+    const title = document.createElement("strong");
+    title.textContent = title.title = item.title;
+    row.append(number, title, messageTimestampMarkup(item.updated_at));
+    row.onclick = () => switchConversation(item);
+    list.append(row);
+  });
+  const body = byId(viewer.hidden ? "HoodResponseBody" : "ConversationViewerBody");
+  body.lastElementChild.append(list);
+  syncControls();
+}
+function resumeSavedChat(title, result) {
+  if (desktop.hidden || !result?.success) return;
+  historyRevision++;
+  hidePeek();
+  hideBriefing();
+  selectedId = result.conversation_id;
+  historyDialog.close();
+  conversationBox.value = "";
+  openConversationViewer(title);
+  const transcript = byId("ConversationViewerBody");
+  transcript.replaceChildren(...result.messages.map(messageNode));
+  transcript.scrollTop = transcript.scrollHeight;
+  progress("");
+  announce("Saved conversation opened");
+}
+if (window.eel) {
+  eel.expose(showChatChoices);
+  eel.expose(resumeSavedChat);
+}
 async function switchConversation(item) {
   if (state.switching || state.sending || state.toggling) return;
   state.switching = true;
@@ -167,17 +213,15 @@ async function switchConversation(item) {
   try {
     const result = await bounded(item ? eel.loadConversation(item.conversation_id)() : eel.startNewConversation()());
     if (!result?.success) throw new Error();
-    hideBriefing();
-    selectedId = result.conversation_id;
-    historyDialog.close();
-    conversationBox.value = "";
-    const transcript = byId("ConversationViewerBody");
+    document.querySelector(".chat-choices")?.remove();
     if (item) {
-      openConversationViewer(item.title);
-      transcript.replaceChildren(...result.messages.map(messageNode));
-      transcript.scrollTop = transcript.scrollHeight;
+      resumeSavedChat(item.title, result);
     } else {
-      transcript.replaceChildren();
+      hideBriefing();
+      selectedId = result.conversation_id;
+      historyDialog.close();
+      conversationBox.value = "";
+      byId("ConversationViewerBody").replaceChildren();
       chatbox.value = "";
       closeConversationViewer();
       showHome();
@@ -349,7 +393,7 @@ async function submitRequest(input, voice) {
   if (!voice) input.value = "";
   syncControls();
   statusText(voice ? "Listening" : "Sending", true);
-  if (!state.continuous && viewer.hidden) showRequest();
+  if (!state.continuous && viewer.hidden && !(voice && document.querySelector(".chat-choices"))) showRequest();
   progress(voice ? "Listening…" : "Sending…");
   input.focus();
   let problem;

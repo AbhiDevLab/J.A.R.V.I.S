@@ -42,7 +42,7 @@ function syncControls() {
   document.querySelectorAll(".voice-mode-btn, #ContinuousListeningPauseBtn").forEach(button => {
     button.disabled = state.toggling || (!state.continuous && blocked);
   });
-  document.querySelectorAll(".new-chat, #conversation-history button").forEach(button => {
+  document.querySelectorAll(".new-chat, #conversation-history button, .chat-choices button").forEach(button => {
     button.disabled = blocked || state.toggling;
   });
 }
@@ -145,7 +145,7 @@ function ShowSiriWave() {
   if (desktop.hidden) return;
   progress("Listening…");
   statusText("Listening", true);
-  if (viewer.hidden && !briefing.open) showRequest();
+  if (viewer.hidden && !briefing.open && !document.querySelector(".chat-choices")) showRequest();
 }
 function DisplayMessage(message) {
   const label = String(message || "").trim();
@@ -177,6 +177,7 @@ function animateRecognizedQuery(message) {
 }
 function senderText(message, timestamp) {
   if (desktop.hidden) return;
+  document.querySelector(".chat-choices")?.remove();
   hideBriefing();
   statusText("Thinking", true);
   if (viewer.hidden) {

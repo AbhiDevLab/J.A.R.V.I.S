@@ -256,6 +256,7 @@ The project owner subsequently reported that all Phase 8.3 focused tests, the fu
 
 ### Phase 8.5 — Contextual Follow-Ups & Reference Resolution
 
+- [x] Ask which saved chat the user means and reopen the chosen conversation by title, number or click. Tested with simulated voice and saved history on 2026-12-31.
 - [ ] Support natural follow-ups across conversations/tasks without requiring the user to repeat context
 - [x] Capture an immediate, bounded voice reply after a clarification/confirmation question without requiring another wake word; preserve pending state on timeout and reuse the existing Continuous Listening microphone owner
 - [ ] Resolve references to previously mentioned files, applications, people, tasks, and answers

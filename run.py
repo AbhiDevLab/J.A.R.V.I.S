@@ -5,10 +5,6 @@ import requests
 import os
 import sys
 from pathlib import Path
-import cv2
-from PIL import Image
-
-# face recognizer (imported lazily in authenticate to avoid heavy imports on every run)
 
 # Ensure the running interpreter's site-packages is on sys.path early so spawned children can import packages
 try:
@@ -70,7 +66,7 @@ if missing_omniroute_vars:
     )
     sys.exit(1)
 
-def ensure_omniroute():
+def ensure_omniroute(*, list_only=False):
     """Ensure the local OmniRoute server is running."""
     base_url = os.getenv(
         "OMNIROUTE_BASE_URL",
@@ -88,6 +84,7 @@ def ensure_omniroute():
                     f"Bearer {os.getenv('OMNIROUTE_API_KEY', '').strip()}"
                 )
             },
+            allow_redirects=False,
             timeout=2,
         )
 
@@ -99,14 +96,18 @@ def ensure_omniroute():
             isinstance(payload, dict)
             and isinstance(payload.get("data"), list)
         ):
-            print("✓ OmniRoute is already running and responding.")
-            return
+            if not list_only:
+                print("✓ OmniRoute is already running and responding.")
+            return payload["data"]
 
     except (
         requests.RequestException,
         ValueError,
     ):
         pass
+
+    if list_only:
+        sys.exit("Could not list models. Start OmniRoute and check your Desktop .env connection settings.")
 
     # OmniRoute is not running, so start it.
     print("🧠 OmniRoute is not running. Starting OmniRoute...")
@@ -144,7 +145,7 @@ def ensure_omniroute():
                 and isinstance(payload.get("data"), list)
             ):
                 print("✓ OmniRoute server is ready.")
-                return
+                return payload["data"]
 
         except (
             requests.RequestException,
@@ -168,7 +169,36 @@ def listenHotword(*events):
     listen(*events)
 
 
+def list_models():
+    """List IDs using only the existing models endpoint. Never send a test image."""
+    models = ensure_omniroute(list_only=True)
+    found = False
+    for model in models:
+        if not isinstance(model, dict):
+            continue
+        name = model.get("id")
+        if not isinstance(name, str) or not name.strip() or not name.isprintable():
+            continue
+        found = True
+        architecture = model.get("architecture")
+        inputs = model.get("input_modalities")
+        if not inputs and isinstance(architecture, dict):
+            inputs = architecture.get("input_modalities")
+        capabilities = model.get("capabilities")
+        vision = (isinstance(inputs, list) and "image" in inputs) or (
+            isinstance(capabilities, dict) and capabilities.get("vision") is True
+        )
+        print(name + (" [image input]" if vision else ""))
+    if not found:
+        sys.exit("No model IDs returned. Check your connected providers in OmniRoute.")
+    print("For unmarked IDs, verify image input support with the provider.")
+    print("Set OMNIROUTE_VISION_MODEL in Desktop\\.env to the exact ID, then restart JARVIS.")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--list-models"]:
+        list_models()
+        sys.exit(0)
     ensure_omniroute()
     # Shared, level-triggered events avoid a global Windows keyboard shortcut.
     interrupt, speaking, busy, continuous, paused, ready, wake, shutdown = (

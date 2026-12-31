@@ -179,6 +179,12 @@ J.A.R.V.I.S maintains a conversation manager that provides:
 - Separate UTC timestamps for user and assistant messages, displayed in the local timezone in chat history.
 - Compact LLM-ready conversation context.
 
+### Reopen a saved chat
+
+Ask “Do we have context from our previous conversations?” or “What did we discuss last time?” after signing in. JARVIS asks which conversation you mean and shows up to five recent titles with timestamps. You can click a row, reply “the second one”, or say “the one about Notepad”. The title search checks the 20 most recent other conversations. If several titles match, choose a number from the shorter list.
+
+The spoken prompt leaves the titles on screen. Only the chosen conversation is loaded for follow-up questions. Say “cancel” to keep the current chat. Numbered choices expire after three minutes. History requires MongoDB. If saved chats are unavailable, the current chat remains open.
+
 Configuration:
 
 ~~~env

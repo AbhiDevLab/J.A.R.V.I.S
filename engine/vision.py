@@ -49,7 +49,8 @@ def unavailable(sources, model):
         if settings.get("vision_" + source) is not True:
             return f"Enable {source} access in Settings under Visual questions first."
     if not model or model != os.getenv("OMNIROUTE_VISION_MODEL", "").strip():
-        return "Set OMNIROUTE_VISION_MODEL to an image-capable model in your .env file and restart."
+        return ("Run `python run.py --list-models` in the desktop folder with OmniRoute running. "
+                "Set `OMNIROUTE_VISION_MODEL` in `.env` to an ID that accepts images and restart JARVIS.")
     return ""
 
 
