@@ -169,8 +169,16 @@ def describe_action(action: Any, *, max_detail: int = 260) -> str:
     params = getattr(action, "parameters", {}) or {}
     if action_type == "inspect_visual":
         source = " and ".join(params.get("sources", ()))
+        from engine.providers import NAMES
+        from urllib.parse import urlsplit
+
+        destination = params.get("destination") or {}
+        provider = NAMES.get(destination.get("provider"), "selected")
+        host = urlsplit(destination.get("base_url", "")).hostname
+        if host:
+            provider += f" ({host})"
         return (f"capture one image from your {source} and send it to your "
-                "OmniRoute vision model. The images may leave your computer")
+                f"{provider} vision model. The images may leave your computer")
     labels = {
         "close_application": "close application",
         "type_text": "type text into an application",

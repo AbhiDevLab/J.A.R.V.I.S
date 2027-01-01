@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import speech_recognition as sr
 import eel
 
-from engine import duplex, vision, briefings, briefing_session, chat_recall
+from engine import providers, connections, duplex, vision, briefings, briefing_session, chat_recall
 from engine.wake_word import (
     should_pause_hotword as _should_pause_hotword,
     route_hotword_activation as _route_hotword_activation,
@@ -277,7 +277,7 @@ def set_assistant_ready(ready=True):
         setContinuousListening(False)
         return {"success": True, "enabled": False}
 
-    if load_settings().get("continuous_listening", False):
+    if os.getenv("JARVIS_RECOVERY_MODE") != "1" and load_settings().get("continuous_listening", False):
         return setContinuousListening(True)
 
     return {"success": True, "enabled": False}
@@ -373,6 +373,40 @@ def briefingImage(uid, slot):
 @eel.expose
 def controlBriefing(uid, close=False):
     return _assistant_ready and _presentation.control(uid, close is True)
+
+
+def _chat_metadata():
+    try:
+        profile = providers.active("chat")
+        return profile.provider, profile.model
+    except providers.ConfigurationError:
+        return "unconfigured", ""
+
+
+_connection_lock = threading.Lock()
+
+
+@eel.expose
+def aiConnection(operation, role, fields=None):
+    if not is_assistant_ready() or role not in providers.ROLES:
+        return {"success": False, "message": "Sign in before editing connections."}
+    if not _connection_lock.acquire(blocking=False):
+        return {"success": False, "message": "A connection operation is in progress."}
+    try:
+        if operation in ("save", "reset"):
+            if not _command_lock.acquire(blocking=False):
+                return {"success": False, "message": "Wait for the current command to finish."}
+            try:
+                return connections.operate(operation, role, fields)
+            finally:
+                _command_lock.release()
+        if operation in ("list", "test"):
+            # Do not stall the Eel socket while a remote model is loading.
+            from gevent import get_hub
+            return get_hub().threadpool.apply(connections.operate, (operation, role, fields))
+        return connections.operate(operation, role, fields)
+    finally:
+        _connection_lock.release()
 
 
 @eel.expose
@@ -848,9 +882,9 @@ def _handle_llm_failure(
         save_chat_turn(
             str(query or raw_transcript or ""),
             message,
-            model=os.getenv("OMNIROUTE_MODEL", ""),
+            model=_chat_metadata()[1],
             meta={
-                "provider": os.getenv("LLM_PROVIDER", "omniroute"),
+                "provider": _chat_metadata()[0],
                 "error_category": error.category,
                 "recovery": "pending_user_retry",
             },
@@ -1250,7 +1284,7 @@ def _run_command(message, voice_input, detected_language):
                             else "provider_error"
                         ),
                         error_category=error.category,
-                        provider=os.getenv("LLM_PROVIDER", "omniroute"),
+                        provider=_chat_metadata()[0],
                         latency_ms=(time.perf_counter() - interpretation_started_at) * 1000.0,
                     )
                     # Do not discard a pending selection/clarification when the
@@ -1822,7 +1856,7 @@ def _run_command(message, voice_input, detected_language):
                 from engine.mongo_store import save_chat_turn
 
                 print(
-                    "🧠 Sending request to OmniRoute... ✨"
+                    "Sending request to the selected chat model…"
                 )
 
                 _safe_display(
@@ -1875,8 +1909,8 @@ def _run_command(message, voice_input, detected_language):
                             else "provider_error"
                         ),
                         error_category=error.category,
-                        provider=os.getenv("LLM_PROVIDER", "omniroute"),
-                        model=os.getenv("OMNIROUTE_MODEL", ""),
+                        provider=_chat_metadata()[0],
+                        model=_chat_metadata()[1],
                         latency_ms=(time.perf_counter() - llm_started_at) * 1000.0,
                     )
                     _handle_llm_failure(
@@ -1892,8 +1926,8 @@ def _run_command(message, voice_input, detected_language):
                     trace_id, "response_generated",
                     route="conversation",
                     outcome="success",
-                    provider=os.getenv("LLM_PROVIDER", "omniroute"),
-                    model=os.getenv("OMNIROUTE_MODEL", ""),
+                    provider=_chat_metadata()[0],
+                    model=_chat_metadata()[1],
                     latency_ms=(time.perf_counter() - llm_started_at) * 1000.0,
                 )
                 assistant_timestamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
@@ -1907,19 +1941,13 @@ def _run_command(message, voice_input, detected_language):
                     save_chat_turn(
                         query,
                         response,
-                        model=os.getenv(
-                            "OMNIROUTE_MODEL",
-                            "Teamax",
-                        ),
+                        model=_chat_metadata()[1],
                         meta={
                             "language": (
                                 query_language
                                 or "en"
                             ),
-                            "provider": os.getenv(
-                                "LLM_PROVIDER",
-                                "omniroute",
-                            ),
+                            "provider": _chat_metadata()[0],
                         },
                         conversation_id=(
                             conversation_manager

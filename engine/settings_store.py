@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 from threading import RLock
 from typing import Any
@@ -179,13 +181,14 @@ def save_settings(
                     "response_language"
                 ] = "auto"
 
-            _SETTINGS_PATH.write_text(
-                json.dumps(
-                    normalised,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
+            # Power loss or a failed write must leave the previous preferences intact.
+            with tempfile.NamedTemporaryFile(dir=_SETTINGS_PATH.parent, delete=False) as tmp:
+                path = Path(tmp.name)
+            try:
+                path.write_text(json.dumps(normalised, indent=2), encoding="utf-8")
+                os.replace(path, _SETTINGS_PATH)
+            finally:
+                path.unlink(missing_ok=True)
 
             return normalised
 

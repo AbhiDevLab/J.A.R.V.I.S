@@ -6,25 +6,29 @@ pipreqs==0.4.13
 requests==2.32.5
 urllib3==2.5.0
 yarg==0.1.10
-torch>=2.0.0
-torchvision>=0.15.0
+torch==2.2.2
+torchvision==0.17.2
 facenet-pytorch==2.6.0
 SpeechRecognition>=3.8.1
 pipwin>=0.5.1
 pygame-ce==2.5.8
 faster-whisper==1.2.1
 pymongo>=4.0.0
-kokoro>=0.9.4
+kokoro==0.9.4
+transformers==4.57.6
 soundfile>=0.13.1
 espeakng-loader>=0.2.4
-eel>=0.16.0
+eel==0.18.2
 pyttsx3>=2.90
 playsound==1.2.2
 PyAudio>=0.2.14
 pyautogui>=0.9.54
 pywhatkit>=5.4
 pvporcupine==1.9.5
-opencv-python>=4.8.0
-Pillow>=10.0.0
-numpy>=1.24.0
+opencv-python==4.11.0.86
+Pillow>=10.2.0,<10.3
+numpy==1.26.4
 pywinauto>=0.6.8; platform_system == "Windows"
+
+pywin32>=306; platform_system == "Windows"
+python-dotenv>=1.0,<2

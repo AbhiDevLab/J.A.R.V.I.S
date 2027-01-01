@@ -30,7 +30,7 @@ If the test runner is missing, install it with `python -m pip install pytest`. T
 
 ## 9.5–9.7 • Screen, camera and combined questions
 
-With OmniRoute already running, use `python run.py --list-models` from the desktop checkout. This lists the configured endpoint's model IDs without starting the assistant or sending an image. The `[image input]` label means the endpoint advertises image support. Some routes omit capability metadata, so check unmarked IDs with the provider.
+See [AI connections](desktop-connections.md) for settings, exact model IDs and the optional `python run.py --find-vision` diagnostic. For existing OmniRoute configurations, use `python run.py --list-models` from the desktop checkout. This lists the configured endpoint's model IDs without starting the assistant or sending an image. The `[image input]` label means the endpoint advertises image support. Some routes omit capability metadata, so check unmarked IDs with the provider.
 
 Set `OMNIROUTE_VISION_MODEL` in the desktop `.env` to the exact ID that supports image input, without the label. Leave `OMNIROUTE_MODEL` unchanged and restart JARVIS. For comparisons the model must accept two images in one request. Leave `JARVIS_CAMERA_INDEX=0` unless the desired camera has a different OpenCV index.
 
@@ -42,11 +42,11 @@ Before sharing a screen, run `python run.py --test-vision` with OmniRoute runnin
 | Access denied or no provider connection | Check the OmniRoute key and the selected provider's connection in the dashboard. A listed model can still lack working credentials. |
 | Unknown model or unsupported image | Check the full model ID, including its provider prefix. The route must accept embedded JPEGs through chat completions. |
 | Rate limit or timeout | Check provider availability and quota. Wait before running another generated-image test. |
-| Empty answer or unmatched digits | Check image support and the model's output limit. Changing models requires editing `OMNIROUTE_VISION_MODEL` and restarting JARVIS. |
+| Empty answer or unmatched digits | Check image support and the model's output limit. Choose another ID in AI connections and retest before saving. |
 
 The two permissions under **Settings → Visual questions** start off. Each request needs a fresh spoken approval. You can say “confirmed”, “yes”, “approved”, “go ahead” or “हाँ”. JARVIS asks once more if it hears an unclear phrase. A refusal, silence or a second unclear reply cancels the request before capture.
 
-After approval, JARVIS sends the question and one JPEG per requested source through OmniRoute. Your provider may receive or retain these images. The assistant keeps the pictures in memory only, does not add visual answers to conversation history or long-term memory and never runs instructions from them.
+After approval, JARVIS sends the question and one JPEG per requested source through the selected connection. Your provider may receive or retain these images. The assistant keeps the pictures in memory only, does not add visual answers to conversation history or long-term memory and never runs instructions from them.
 
 | Check | Request | Expected behavior |
 | --- | --- | --- |

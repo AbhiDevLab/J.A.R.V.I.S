@@ -109,3 +109,11 @@ engine/auth/trainer/
 # Local tests
 # =========================
 tests/
+
+# Local desktop profiles and process state
+data/providers/
+data/desktop.running
+data/desktop.lock
+data/desktop.log*
+*.sqlite3-shm
+*.sqlite3-wal

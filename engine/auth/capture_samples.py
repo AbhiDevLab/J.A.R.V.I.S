@@ -27,6 +27,8 @@ def main():
     os.makedirs(args.outdir, exist_ok=True)
 
     cascade_path = os.path.join('engine', 'auth', 'haarcascade_frontalface_default.xml')
+    if not os.path.isfile(cascade_path):
+        cascade_path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
     face_cascade = cv2.CascadeClassifier(cascade_path)
 
     cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)

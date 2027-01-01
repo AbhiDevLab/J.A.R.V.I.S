@@ -2,10 +2,10 @@ import os
 import eel
 import subprocess
 
-from engine.llm_client import get_llm_client
+from engine.desktop_web import serve
 from engine.auth import recognizer as recognize
-from engine.features import *
-from engine.command import *
+from engine.features import playAssistantSound
+from engine.command import speak, set_assistant_ready
 
 # Try importing python-dotenv in a linter-friendly way
 try:
@@ -53,10 +53,6 @@ def start(
             "from the OS. Install with `pip install python-dotenv` if needed."
         )
 
-    # Validate the local OmniRoute configuration.
-    llm_client = get_llm_client()
-    llm_client.validate_config()
-
     eel.init("www")
 
     playAssistantSound()
@@ -67,7 +63,7 @@ def start(
         project_root = os.path.dirname(os.path.abspath(__file__))
         device_bat = os.path.join(project_root, "device.bat")
 
-        if os.path.isfile(device_bat):
+        if os.path.isfile(device_bat) and os.getenv("JARVIS_RECOVERY_MODE") != "1":
             try:
                 subprocess.call(
                     ["cmd", "/c", device_bat],
@@ -76,7 +72,7 @@ def start(
             except Exception as e:
                 print("Device batch file error:", e)
         else:
-            print("device.bat not found; continuing without device setup.")
+            print("Continuing without device setup.")
 
         # Show the face-authentication UI.
         eel.hideLoader()
@@ -97,9 +93,11 @@ def start(
 
         # Start face authentication and provide the callback so the
         # recognizer can stream its live camera frames to the UI.
-        flag = recognize.AuthenticateFace(
-            frame_callback=send_webcam_frame
-        )
+        try:
+            flag = recognize.AuthenticateFace(frame_callback=send_webcam_frame)
+        except Exception as exc:
+            print("Face authentication unavailable:", type(exc).__name__)
+            flag = 0
 
         if flag == 1:
             eel.hideFaceAuth()
@@ -187,6 +185,8 @@ def start(
         """Called from the UI when the user clicks 'Try Again'.
         Runs the voice fallback flow.
         """
+        if os.getenv("JARVIS_VOICE_ENABLED", "0").lower() not in {"1", "yes", "true"}:
+            return False
         try:
             eel.hideTryAgain()()
         except Exception:
@@ -235,17 +235,7 @@ def start(
 
             return False
 
-    os.system(
-        'start brave.exe '
-        '--app="http://localhost:8000/index.html"'
-    )
-
-    eel.start(
-        'index.html',
-        mode=None,
-        host='localhost',
-        block=True
-    )
+    serve()
 
 
 if __name__ == "__main__":

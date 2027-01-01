@@ -12,7 +12,7 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 >
 > [**Desktop visual briefings**](docs/desktop-briefings.md) are available under **Briefings → Open briefing settings → Online briefings**. Enable speech, select the purple waveform and ask “What do we know about Bruce Wayne?” for a narrated visual answer. Use “That’ll be all” to close it and pause continuous listening.
 >
-> Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 provider configuration is still planned.
+> Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 [AI connections](docs/desktop-connections.md) now supports separate chat and vision providers.
 >
 > [Phase 11 interface](docs/phase-11-ui.md) · [Phase 9 progress](#phase-9-progress) · [Full roadmap](JARVIS_ROADMAP.md) · [Windows checks](docs/phase-9-windows.md) · [Test results](#test-results)
 
@@ -72,26 +72,14 @@ Command / Conversation
 
 ---
 
-# 🧠 3. Conversational AI via OmniRoute
+# 🧠 3. Chat and vision providers
 
-J.A.R.V.I.S uses a provider-neutral **OmniRoute** client through its OpenAI-compatible `/chat/completions` interface.
+Sign in and open **Settings → AI connections** to choose independent Chat and Vision models. Existing OmniRoute setups remain the default. Direct OpenAI, Gemini, OpenRouter and custom OpenAI-compatible services use the same non-streaming chat interface. Windows protects new keys entered through Settings with DPAPI. The app never returns a saved key to the editor.
 
-This keeps J.A.R.V.I.S independent from a single LLM vendor while allowing the local OmniRoute layer to control the configured model/provider.
-
-Capabilities:
-
-- Configurable model.
-- Configurable local OmniRoute base URL.
-- OpenAI-compatible request format.
-- Non-streaming responses.
-- Provider/model information logged for diagnostics.
-- Bounded retries with backoff for retryable connection, timeout, HTTP, and malformed/empty-response failures.
-- Optional `OMNIROUTE_FALLBACK_MODEL` selection through the same OmniRoute endpoint.
-- Failed requests and pending dialogue state can be retained for explicit retry or cancellation.
-- Response text remains available when speech output fails.
-- The runtime remains non-streaming and does not yet expose a multi-provider selection UI; provider configuration is planned for Phase 10.
-
-The JARVIS application itself does not need to know the credentials of every downstream provider; those are handled by the OmniRoute layer.
+- **Load models** lists exact IDs for the selected endpoint. **Test connection** checks text. **Test vision** verifies a generated image without accessing the desktop or webcam. Choose **Save connection** to apply changes.
+- Chat uses bounded retries and an optional same-provider fallback for transient failures. Pending dialogue can be retried explicitly.
+- JARVIS sends approved images once, without automatic retries or switching providers. Each visual question requires approval.
+- See [provider setup and HTTP error recovery](docs/desktop-connections.md) for details.
 
 ---
 
@@ -709,7 +697,7 @@ J.A.R.V.I.S/
 ## Clone
 
 ~~~bash
-git clone https://github.com/AbhiDevLab/J.A.R.V.I.S.git
+git clone --branch test-jarvis https://github.com/AbhiDevLab/J.A.R.V.I.S.git
 cd J.A.R.V.I.S
 ~~~
 
@@ -748,7 +736,7 @@ The current environment includes dependencies for:
 
 # 🔧 Environment Configuration
 
-Create `.env` from `.env.example`.
+Keep an existing `.env`. New installations can copy `.env.example` and configure providers in Settings after sign-in.
 
 ## OmniRoute
 
@@ -893,7 +881,7 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 | 7 | Desktop automation | ✅ Secure automation, application control and filesystem automation complete |
 | 8 | Intelligence and context | 🟡 Live validation and the final checkpoint remain open |
 | 9 | Advanced voice and vision | 🟡 Implemented and regression-tested. Live hardware and vision-model checks remain open |
-| 10 | AI provider and model configuration | Planned |
+| 10 | AI provider and model configuration | 🟡 [Implemented and tested](docs/desktop-connections.md). Verify live Windows profiles |
 | 11 | UI and experience polish | 🟡 [Implementation complete](docs/phase-11-ui.md). Live Windows walkthrough deferred |
 | 12 | Production and release | Planned |
 
@@ -911,9 +899,9 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 
 **Speech interruption** defaults to saying “Jarvis” during playback. Keep wake-word-free interruption disabled until the [echo cancellation checks](docs/phase-9.2-voice-interaction.md) pass on the target devices.
 
-**Visual questions** require an image-capable `OMNIROUTE_VISION_MODEL` in the local `.env` file. Screen and camera access start disabled. Enable each source separately in **Settings → Visual questions**. After a fresh spoken confirmation, JARVIS sends one image per requested source through OmniRoute. The images may leave your computer.
+**Visual questions** require an image-capable model in **AI connections → Vision** or the matching environment settings. Screen and camera access start disabled. Enable each source separately in **Settings → Visual questions**. After a fresh spoken confirmation, JARVIS sends one image per requested source through the selected provider. The images may leave your computer.
 
-With OmniRoute running, use `python run.py --test-vision` to check image input without sharing your desktop. JARVIS sends a generated test card once and checks the digits in the reply. A live screen question captures only what is visible on the primary display at approval time.
+Use `python run.py --find-vision` to try up to four advertised free image models without changing settings. Use `python run.py --test-vision` to check image input without sharing your desktop. JARVIS sends a generated test card once and checks the digits in the reply. A live screen question captures only what is visible on the primary display at approval time.
 
 See the [Windows setup and validation guide](docs/phase-9-windows.md) for troubleshooting and the remaining checks.
 
@@ -992,7 +980,7 @@ This allows the system to use LLMs for **language understanding without allowing
 - Some automation depends on installed applications and local paths.
 - Android functionality requires ADB and a configured device.
 - Google STT fallback requires internet access.
-- OmniRoute must be available for conversational LLM functionality.
+- A configured and reachable provider is required for conversational AI.
 - Current LLM requests are non-streaming.
 - Phase 8.2 memory is implemented using local SQLite with lexical relevance retrieval; embedding-based retrieval and a memory-management UI remain future work.
 - Phase 8.3 introduces category-tagged user profile/preferences/project context stored in the existing SQLite memory layer. Only query-relevant profile records are injected; temporary clarification/selection state remains in `engine/interaction_state.py` and is not persisted as a profile fact.
@@ -1000,7 +988,7 @@ This allows the system to use LLMs for **language understanding without allowing
 - Raw transcript and interpreted query are saved as separate fields on MongoDB conversational records when persistence is available; structured automation action history is not yet unified across every legacy route.
 - Phase 7.3 live validation was reported as complete by the project owner; the roadmap records that report, but this audit session did not independently rerun local live checks.
 - Kokoro's first initialization can take longer because the local pipeline/model is loaded and cached.
-- Full provider/model configuration remains planned for a later phase.
+- Windows account storage and live provider checks are still required before release.
 
 ---
 

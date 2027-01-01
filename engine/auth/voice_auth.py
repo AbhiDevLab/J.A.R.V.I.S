@@ -14,7 +14,7 @@ import time
 import speech_recognition as sr
 
 
-DEFAULT_PHRASE = "genius, billionaire, playboy, philanthropist"
+DEFAULT_PHRASE = ""
 
 
 def listen_for_phrase(timeout: int | None = None, phrase: str | None = None) -> bool:
@@ -33,6 +33,9 @@ def listen_for_phrase(timeout: int | None = None, phrase: str | None = None) -> 
     if phrase is None:
         phrase = os.getenv('JARVIS_VOICE_PHRASE', DEFAULT_PHRASE)
 
+    if not phrase.strip():
+        return False
+
     r = sr.Recognizer()
     try:
         mic = sr.Microphone()
@@ -40,7 +43,7 @@ def listen_for_phrase(timeout: int | None = None, phrase: str | None = None) -> 
         print('Microphone not available:', e)
         return False
 
-    print(f'Listening for voice-auth phrase ("{phrase}") for up to {timeout}s...')
+    print(f'Listening for voice authentication for up to {timeout}s...')
     start = time.time()
     # keep attempting until the overall timeout expires
     while time.time() - start < timeout:
@@ -57,7 +60,6 @@ def listen_for_phrase(timeout: int | None = None, phrase: str | None = None) -> 
         try:
             text = r.recognize_google(audio)
             text_clean = text.strip().lower()
-            print('Heard:', text_clean)
             if text_clean == phrase.lower():
                 return True
             else:

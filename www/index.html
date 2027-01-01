@@ -16,6 +16,7 @@
   <script defer src="controller.js"></script>
   <script defer src="briefing.js"></script>
   <script defer src="main.js"></script>
+  <script defer src="connections.js"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -191,6 +192,11 @@
     <header><h2 id="settings-title">Settings</h2>
       <button id="SettingsCloseBtn" aria-label="Close settings" data-close><svg><use href="#close"/></svg></button>
     </header>
+    <nav class="connection-switch" aria-label="Settings sections">
+      <button id="PreferencesTab" aria-pressed="true">Preferences</button>
+      <button id="ConnectionsTab" aria-pressed="false">AI connections</button>
+    </nav>
+    <section id="PreferencesPage">
     <div id="SettingsSaveStatus" role="status"></div>
     <button id="RetrySettings" hidden>Reload settings</button>
     <fieldset id="Preferences" disabled>
@@ -222,10 +228,51 @@
       <p>Send public topic and image searches to English Wikipedia and Wikimedia. Current topics also use Google News. This includes “Tell me about…”, “Who is…” and “Explain…”. Avoid personal details. No notes, history, camera or screen content are attached.</p>
       <p>Voice briefings can listen for up to five follow-ups after a wake or microphone tap. Say “That’ll be all” to finish. Wikipedia excerpts use CC BY-SA. Check each image credit for rights.</p>
       <h3>Visual questions</h3>
-      <p>Each request needs spoken confirmation. Selected images go to OmniRoute and may leave this computer.</p>
+      <p>Each request needs spoken confirmation. Images go to the selected vision provider and may leave this computer.</p>
       <label>Screen<input type="checkbox" id="SettingsVisionScreen" data-key="vision_screen"></label>
       <label>Camera<input type="checkbox" id="SettingsVisionCamera" data-key="vision_camera"></label>
     </fieldset>
+    </section>
+    <section id="ConnectionsPage" hidden>
+      <div class="connection-heading">
+        <h3>Model settings</h3>
+        <select id="ConnectionRole" aria-label="Connection type">
+          <option value="vision">Vision</option>
+          <option value="chat">Chat</option>
+        </select>
+      </div>
+      <p id="ConnectionNote"></p>
+      <fieldset id="ConnectionFields" disabled>
+        <label>Provider
+          <select id="ProviderChoice">
+            <option value="omniroute">OmniRoute</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Gemini</option>
+            <option value="custom">Custom · OpenAI compatible</option>
+          </select>
+        </label>
+        <label>API base URL<input type="url" id="ProviderBase" spellcheck="false" autocomplete="off" maxlength="512"></label>
+        <label>API key<input type="password" id="ProviderKey" autocomplete="new-password" maxlength="4096" spellcheck="false"></label>
+        <p id="KeyNote"></p>
+        <div class="connection-heading">
+          <label for="ProviderModel">Model ID</label>
+          <button id="ListProviderModels">Load models</button>
+        </div>
+        <input id="ProviderModel" list="ProviderIDs" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Enter or select an exact model ID">
+        <datalist id="ProviderIDs"></datalist>
+        <select id="ListedModels" aria-label="Choose a listed model" hidden></select>
+        <label id="FallbackRow" hidden>Fallback model
+          <input id="ProviderFallback" list="ProviderIDs" autocomplete="off" spellcheck="false" maxlength="256" placeholder="Optional · same provider">
+        </label>
+        <div class="connection-actions">
+          <button id="TestProvider">Test vision</button>
+          <button class="primary" id="SaveProvider">Save connection</button>
+        </div>
+      </fieldset>
+      <p id="ConnectionResult" role="status" aria-live="polite"></p>
+      <button id="ResetProvider">Restore environment defaults</button>
+    </section>
   </dialog>
 </body>
 </html>

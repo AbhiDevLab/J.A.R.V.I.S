@@ -13,21 +13,26 @@ import time
 import base64
 from PIL import Image
 import numpy as np
-import torch
-from torchvision import transforms
-import torchvision
-from facenet_pytorch import InceptionResnetV1, MTCNN
+from functools import lru_cache
 
 
 EMBEDDINGS_FILE = os.path.join('engine', 'auth', 'trainer', 'embeddings.pkl')
-device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
+@lru_cache(maxsize=1)
+def _device():
+    import torch
+    return torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
 _DET_MODEL = None
 _REC_MODEL = None
 _MTCNN = None
 _GALLERY = None
 
 
-def load_models(device=device):
+def load_models(device=None):
+    import torchvision
+    from facenet_pytorch import InceptionResnetV1, MTCNN
+    device = device or _device()
     det_model = torchvision.models.detection.fasterrcnn_resnet50_fpn(pretrained=True)
     det_model.to(device).eval()
     rec_model = InceptionResnetV1(pretrained='vggface2').eval().to(device)
@@ -46,6 +51,9 @@ def load_embeddings(path=EMBEDDINGS_FILE):
     return emb_map
 
 def get_runtime_models_and_gallery():
+    import torchvision
+    from facenet_pytorch import InceptionResnetV1, MTCNN
+    device = _device()
     global _DET_MODEL
     global _REC_MODEL
     global _MTCNN
@@ -78,6 +86,8 @@ def get_runtime_models_and_gallery():
 
 
 def preprocess_for_facenet(pil_face):
+    from torchvision import transforms
+    device = _device()
     trans = transforms.Compose([
         transforms.Resize((160, 160)),
         transforms.ToTensor(),
@@ -93,6 +103,9 @@ def cosine_similarity(a, b):
 
 
 def recognize_image(pil_img, top_k=1, threshold=0.6):
+    import torch
+    from torchvision import transforms
+    device = _device()
     det_model, rec_model, mtcnn, gallery = get_runtime_models_and_gallery()
 
     # detect

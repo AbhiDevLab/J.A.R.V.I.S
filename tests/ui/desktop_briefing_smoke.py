@@ -24,6 +24,25 @@ def serve(port, directory):
 
     from engine import briefing_session, briefing_sources, command, conversation, settings_store
 
+    from engine import providers, desktop_web, vision
+    from types import SimpleNamespace
+    import random
+    providers.STORE = Path(directory) / "providers"
+    os.environ.update(LLM_PROVIDER="omniroute", OMNIROUTE_API_KEY="fixture-api-key",
+                      OMNIROUTE_BASE_URL="http://localhost:20128/v1", OMNIROUTE_VISION_MODEL="old/id",
+                      JARVIS_VISION_PROVIDER="omniroute", OMNIROUTE_MODEL="chat-fixture")
+    providers._protect = providers._unprotect = lambda b: b[::-1]
+    providers.catalog = lambda p: {"text": False, "mock/visual:free-none": True}
+    random.sample = lambda population, k: list("12345")
+    def fake_post(url, **kwargs):
+        assert url == "http://localhost:20128/v1/chat/completions"
+        assert kwargs["headers"]["Authorization"] == "Bearer fixture-api-key"
+        assert kwargs["json"]["model"] == "mock/visual:free-none"
+        assert kwargs["json"]["messages"][1]["content"][1]["image_url"]["url"].startswith("data:image/jpeg")
+        return SimpleNamespace(status_code=200, json=lambda: {"choices": [{"message": {"content": "12345"}}]})
+    providers.requests.post = fake_post
+    vision._capture = lambda *args: (_ for _ in ()).throw(AssertionError("Unexpected capture"))
+
     settings_store._SETTINGS_PATH = Path(directory) / "settings.json"
     settings_store.update_settings({"online_briefings": True})
     command.record_interaction_trace = lambda *a, **kw: None
@@ -112,10 +131,11 @@ def serve(port, directory):
         command.controlBriefing,
         command.briefingImage,
         command.getSettings,
+        command.aiConnection,
         command.saveSettings,
     ):
         eel.expose(operation)
-    eel.start("index.html", host="127.0.0.1", port=port, mode=None)
+    eel.start("index.html", host="127.0.0.1", port=port, mode=None, app=desktop_web.local_app(port, "fixture-launch"))
 
 
 def check(port, server):
@@ -135,8 +155,33 @@ def check(port, server):
         el = page.locator
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"http://127.0.0.1:{port}/index.html")
+        page.goto(f"http://127.0.0.1:{port}/launch/fixture-launch")
         expect(el("#Desktop")).to_be_visible()
+        el("#SettingsBtn").click()
+        el("#ConnectionsTab").click()
+        expect(el("#ProviderModel")).to_have_value("old/id")
+        expect(el("#ProviderKey")).to_have_value("")
+        assert "fixture-api-key" not in page.content()
+        el("#ListProviderModels").click()
+        expect(el("#ConnectionResult")).to_contain_text("missing")
+        el("#ListedModels").select_option("mock/visual:free-none")
+        el("#TestProvider").click()
+        expect(el("#ConnectionResult")).to_contain_text("read the generated image")
+        el("#SaveProvider").click()
+        expect(el("#ConnectionResult")).to_contain_text("applied")
+        el("#ConnectionRole").select_option("chat")
+        expect(el("#ProviderModel")).to_have_value("chat-fixture")
+        el("#ProviderChoice").select_option("gemini")
+        expect(el("#ProviderBase")).to_have_value("https://generativelanguage.googleapis.com/v1beta/openai")
+        el("#ProviderKey").fill("new-secret")
+        el("#ProviderChoice").select_option("custom")
+        expect(el("#ProviderKey")).to_have_value("")
+        el("#ConnectionRole").select_option("vision")
+        expect(el("#ProviderModel")).to_have_value("mock/visual:free-none")
+        page.set_viewport_size({"width":320, "height":580})
+        assert el("#SettingsPanel").evaluate("e => e.scrollWidth <= e.clientWidth")
+        page.set_viewport_size({"width":1366,"height":768})
+        page.keyboard.press("Escape")
         el("#BriefHelp").click()
         el("#BriefExamples button").first.click()
         el("#chatbox").press("Enter")

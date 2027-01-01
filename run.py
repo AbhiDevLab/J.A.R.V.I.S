@@ -1,6 +1,5 @@
 import multiprocessing
 import subprocess
-import time
 import requests
 import os
 import sys
@@ -46,117 +45,32 @@ def ensure_env_loaded():
 # Ensure environment variables are loaded before creating child processes
 ensure_env_loaded()
 
-# Make sure OmniRoute is configured before starting child processes.
-required_omniroute_vars = (
-    "OMNIROUTE_API_KEY",
-    "OMNIROUTE_BASE_URL",
-    "OMNIROUTE_MODEL",
-)
+from engine import providers
 
-missing_omniroute_vars = [
-    name
-    for name in required_omniroute_vars
-    if not os.getenv(name)
-]
 
-if missing_omniroute_vars:
-    print(
-        "ERROR: Missing OmniRoute environment variables: "
-        + ", ".join(missing_omniroute_vars)
-    )
-    sys.exit(1)
-
-def ensure_omniroute(*, list_only=False):
-    """Ensure the local OmniRoute server is running."""
-    base_url = os.getenv(
-        "OMNIROUTE_BASE_URL",
-        "http://localhost:20128/v1"
-    ).rstrip("/")
-
-    health_url = f"{base_url}/models"
-
-    # Check whether OmniRoute is already running.
-    try:
-        response = requests.get(
-            health_url,
-            headers={
-                "Authorization": (
-                    f"Bearer {os.getenv('OMNIROUTE_API_KEY', '').strip()}"
-                )
-            },
-            allow_redirects=False,
-            timeout=2,
-        )
-
-        response.raise_for_status()
-
-        payload = response.json()
-
-        if (
-            isinstance(payload, dict)
-            and isinstance(payload.get("data"), list)
-        ):
-            if not list_only:
-                print("✓ OmniRoute is already running and responding.")
-            return payload["data"]
-
-    except (
-        requests.RequestException,
-        ValueError,
-    ):
-        pass
-
-    if list_only:
-        sys.exit("Could not list models. Start OmniRoute and check your Desktop .env connection settings.")
-
-    # OmniRoute is not running, so start it.
-    print("🧠 OmniRoute is not running. Starting OmniRoute...")
-
-    try:
-        subprocess.Popen(
-            ["cmd.exe", "/c", "omniroute"],
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-        )
-    except Exception as exc:
-        print(f"❌ Failed to start OmniRoute: {exc}")
-        sys.exit(1)
-
-    # Wait for the server to become available.
-    print("⏳ Waiting for OmniRoute server...")
-
-    for _ in range(30):
+def start_local_router():
+    """Only start a missing default local gateway. Never spawn over an HTTP error."""
+    for role in providers.ROLES:
         try:
-            response = requests.get(
-                health_url,
-                headers={
-                    "Authorization": (
-                        f"Bearer {os.getenv('OMNIROUTE_API_KEY', '').strip()}"
-                    )
-                },
-                timeout=2,
-            )
+            profile = providers.active(role).validate()
+        except providers.ConfigurationError:
+            continue
+        if (profile.provider != "omniroute" or profile.base_url not in
+                ("http://localhost:20128/v1", "http://127.0.0.1:20128/v1")):
+            continue
+        try:
+            requests.get(profile.base_url + "/models", headers=profile.headers(),
+                         allow_redirects=False, timeout=2)
+        except requests.ConnectionError:
+            try:
+                subprocess.Popen(["cmd.exe", "/d", "/c", "omniroute"],
+                                 creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+            except OSError:
+                print("OmniRoute unavailable. Open Settings → AI connections after sign-in.")
+        except requests.RequestException:
+            print("Local gateway did not respond. Check AI connections after sign-in.")
+        return
 
-            response.raise_for_status()
-
-            payload = response.json()
-
-            if (
-                isinstance(payload, dict)
-                and isinstance(payload.get("data"), list)
-            ):
-                print("✓ OmniRoute server is ready.")
-                return payload["data"]
-
-        except (
-            requests.RequestException,
-            ValueError,
-        ):
-            pass
-
-        time.sleep(1)
-
-    print("❌ OmniRoute did not become ready within 30 seconds.")
-    sys.exit(1)
 
 # To run Jarvis
 def startJarvis(*events):
@@ -169,58 +83,65 @@ def listenHotword(*events):
     listen(*events)
 
 
-def list_models():
-    """List IDs using only the existing models endpoint. Never send a test image."""
-    models = ensure_omniroute(list_only=True)
-    found = False
-    for model in models:
-        if not isinstance(model, dict):
-            continue
-        name = model.get("id")
-        if not isinstance(name, str) or not name.strip() or not name.isprintable():
-            continue
-        found = True
-        architecture = model.get("architecture")
-        inputs = model.get("input_modalities")
-        if not inputs and isinstance(architecture, dict):
-            inputs = architecture.get("input_modalities")
-        capabilities = model.get("capabilities")
-        vision = (isinstance(inputs, list) and "image" in inputs) or (
-            isinstance(capabilities, dict) and capabilities.get("vision") is True
-        )
-        print(name + (" [image input]" if vision else ""))
-    if not found:
-        sys.exit("No model IDs returned. Check your connected providers in OmniRoute.")
-    print("For unmarked IDs, verify image input support with the provider.")
-    print("Set OMNIROUTE_VISION_MODEL in Desktop\\.env to the exact ID, then restart JARVIS.")
+def diagnostics(args):
+    from engine import connections, vision
+
+    profile = providers.active("vision")
+    name = providers.NAMES[profile.provider]
+    if args.list_models:
+        try:
+            models = providers.catalog(profile)
+        except providers.ConfigurationError as exc:
+            sys.exit(f"{name}: {exc}")
+        for model, image in models.items():
+            print(model + (" [image input]" if image else ""))
+        return 0
+    source = "saved profile" if profile.saved else "environment"
+    print(f"Vision provider: {name} ({source})")
+    print("Testing generated digits only. No desktop or camera capture.")
+    if args.find_vision:
+        model = connections.find_vision(profile, print)
+        if model:
+            print(f"VISION OK - Choose this exact ID under Settings → AI connections → Vision: {model}")
+            if not profile.saved:
+                print(f"{profile.provider.upper()}_VISION_MODEL={model}")
+            return 0
+        print("No verified free image route found. No settings were changed.")
+        return 1
+    if providers.valid_id(profile.model) and not (profile.key and profile.key in profile.model):
+        print("Vision model:", profile.model)
+    ok, message = vision.check_vision_route(profile)
+    print(("VISION OK - " if ok else "VISION FAILED - ") + message)
+    return 0 if ok else 1
+
+
+def main():
+    import argparse
+    from engine.desktop_runtime import desktop_session, supervise
+
+    parser = argparse.ArgumentParser(description="JARVIS desktop")
+    commands = parser.add_mutually_exclusive_group()
+    commands.add_argument("--list-models", action="store_true", help="List the vision provider's exact IDs")
+    commands.add_argument("--test-vision", action="store_true", help="Send one generated test card")
+    commands.add_argument("--find-vision", action="store_true",
+                          help="Try up to four listed :free image models with synthetic cards only")
+    commands.add_argument("--safe-mode", action="store_true", help="Skip automatic listening and ADB")
+    args = parser.parse_args()
+    if args.list_models or args.test_vision or args.find_vision:
+        try:
+            return diagnostics(args)
+        except providers.ConfigurationError as exc:
+            sys.exit(str(exc))
+
+    os.chdir(Path(__file__).resolve().parent)
+    with desktop_session("data", args.safe_mode) as (safe, log):
+        os.environ["JARVIS_RECOVERY_MODE"] = "1" if safe else "0"
+        if not safe:
+            start_local_router()
+        supervise(multiprocessing, startJarvis, listenHotword, safe, log)
+    return 0
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--list-models"]:
-        list_models()
-        sys.exit(0)
-    if sys.argv[1:] == ["--test-vision"]:
-        from engine.vision import check_vision_route
-
-        print("Testing the configured model with a generated image only. No screen or camera capture.")
-        ok, message = check_vision_route()
-        print(("VISION OK - " if ok else "VISION FAILED - ") + message)
-        sys.exit(0 if ok else 1)
-    ensure_omniroute()
-    # Shared, level-triggered events avoid a global Windows keyboard shortcut.
-    interrupt, speaking, busy, continuous, paused, ready, wake, shutdown = (
-        multiprocessing.Event() for _ in range(8)
-    )
-    events = interrupt, speaking, busy, continuous, paused, ready, wake
-    p1 = multiprocessing.Process(target=startJarvis, args=events)
-    p2 = multiprocessing.Process(target=listenHotword, args=(*events, shutdown))
-    p1.start()
-    p2.start()
-    try:
-        p1.join()
-    finally:
-        shutdown.set()
-        p2.join(timeout=3)
-        if p2.is_alive():
-            p2.terminate()
-            p2.join()
+    multiprocessing.freeze_support()
+    sys.exit(main())

@@ -16,7 +16,6 @@ from engine.command import (
     _should_pause_hotword,
 )
 from engine.config import ASSISTANT_NAME, PRIMARY_ASSISTANT_NAME
-import pywhatkit as kit
 import pvporcupine
 from shlex import quote
 
@@ -30,7 +29,10 @@ cursor = con.cursor()
 @eel.expose
 def playAssistantSound():
     music_dir = "www\\assets\\audio\\start_sound.mp3"
-    playsound(music_dir)
+    try:
+        playsound(music_dir)
+    except Exception:
+        print("Startup sound unavailable.")
 
 def openCommand(query):
     query = query.replace(PRIMARY_ASSISTANT_NAME, "")
@@ -87,6 +89,7 @@ def PlayYoutube(query):
             
         if search_term:
             speak(f"Playing {search_term} on YouTube")
+            import pywhatkit as kit
             kit.playonyt(search_term)
         else:
             speak("I didn't catch what you want to play on YouTube")

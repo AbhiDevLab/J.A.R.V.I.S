@@ -6,7 +6,8 @@ from io import BytesIO
 import os
 import re
 
-from engine.llm_client import LLMRequestError, get_llm_client
+from engine import providers
+from engine.llm_client import LLMRequestError, LLMClient
 from engine.settings_store import load_settings
 
 
@@ -41,16 +42,19 @@ def requested_sources(text):
     return tuple(name for name in ("screen", "camera") if name in sources)
 
 
-def unavailable(sources, model):
+def unavailable(sources, model, destination):
     if sources not in (("screen",), ("camera",), ("screen", "camera")):
         return "Please specify the screen, the camera, or both."
     settings = load_settings()
     for source in sources:
         if settings.get("vision_" + source) is not True:
             return f"Enable {source} access in Settings under Visual questions first."
-    if not model or model != os.getenv("OMNIROUTE_VISION_MODEL", "").strip():
-        return ("Run `python run.py --list-models` in the desktop folder with OmniRoute running. "
-                "Set `OMNIROUTE_VISION_MODEL` in `.env` to an ID that accepts images and restart JARVIS.")
+    try:
+        profile = providers.active("vision").validate()
+    except providers.ConfigurationError:
+        return "Choose a vision model and test it under Settings → AI connections before capture."
+    if not model or model != profile.model or destination != _destination(profile):
+        return "The vision connection changed. Ask again to approve the new destination."
     return ""
 
 
@@ -94,14 +98,15 @@ def _image_url(source):
         return _jpeg_url(image)
 
 
-def check_vision_route():
+def check_vision_route(profile=None):
     """Test a generated card only. No desktop, camera, history or user images."""
     import random
     from PIL import Image, ImageDraw, ImageFont
 
-    model = os.getenv("OMNIROUTE_VISION_MODEL", "").strip()
+    profile = profile or providers.active("vision")
+    model = profile.model
     if not model:
-        return False, "Set OMNIROUTE_VISION_MODEL in Desktop\\.env before testing."
+        return False, f"Set {profile.provider.upper()}_VISION_MODEL or choose a model in Settings → AI connections."
     digits = "".join(random.sample("123456789", 5))
     try:
         font = ImageFont.load_default(size=112)
@@ -118,11 +123,11 @@ def check_vision_route():
         {"type": "image_url", "image_url": {"url": url}},
     ]
     try:
-        answer = get_llm_client().ask_visual(content, model, "en")
+        answer = LLMClient(profile).ask_visual(content, model, "en")
     except LLMRequestError as exc:
         return False, str(exc)
     except Exception:
-        return False, "Unexpected vision request failure. Check the configured OmniRoute connection."
+        return False, "Unexpected vision request failure. Check the selected connection."
     # Never echo provider output. Only a correct reading proves a visual round trip.
     if re.sub(r"\D", "", answer) != digits:
         return False, "A reply arrived, but it did not match the test image. Check image support for this route."
@@ -133,6 +138,10 @@ def _failure(message, code):
     return {"success": False, "message": message, "error_code": code}
 
 
+def _destination(profile):
+    return {"provider": profile.provider, "base_url": profile.base_url}
+
+
 def inspect_visual(action):
     """Called only by the permission-gated executor after a one-use approval."""
     from engine import command
@@ -141,20 +150,24 @@ def inspect_visual(action):
     sources = tuple(params.get("sources", ()))
     question = params.get("question", "")
     model = params.get("model", "")
+    destination = params.get("destination")
     if not command.is_assistant_ready() or requested_sources(question) != sources:
         return _failure("Visual request cancelled.", "visual_request_invalid")
-    reason = unavailable(sources, model)
+    reason = unavailable(sources, model, destination)
     if reason:
         return _failure(reason, "visual_access_disabled")
-    client = get_llm_client()
     try:
+        profile = providers.active("vision")
+        if destination != _destination(profile) or model != profile.model:
+            return _failure("Visual access changed. Request cancelled.", "visual_access_changed")
+        client = LLMClient(profile)
         client.validate_config()
     except Exception:
-        return _failure("Check your OmniRoute connection settings.", "vision_config")
+        return _failure("Check your vision connection settings.", "vision_config")
 
     content = [{"type": "text", "text": question[:1500]}]
     for source in sources:
-        if not command.is_assistant_ready() or unavailable(sources, model):
+        if not command.is_assistant_ready() or unavailable(sources, model, destination):
             return _failure("Visual access changed. Request cancelled.", "visual_access_changed")
         try:
             command._safe_display("DisplayMessage", f"Capturing one {source} image…")
@@ -166,7 +179,7 @@ def inspect_visual(action):
             {"type": "text", "text": f"Source: {source}"},
             {"type": "image_url", "image_url": {"url": url}},
         ])
-    if not command.is_assistant_ready() or unavailable(sources, model):
+    if not command.is_assistant_ready() or unavailable(sources, model, destination):
         return _failure("Visual access changed. Request cancelled.", "visual_access_changed")
     try:
         response = client.ask_visual(content, model, params.get("language", "en"))
@@ -184,12 +197,17 @@ def handle_question(question, language, sources, ready, execute):
 
     if not ready:
         return "Complete authentication before asking a visual question."
-    model = os.getenv("OMNIROUTE_VISION_MODEL", "").strip()
-    reason = unavailable(sources, model)
+    try:
+        profile = providers.active("vision")
+    except providers.ConfigurationError as exc:
+        return str(exc)
+    model, destination = profile.model, _destination(profile)
+    reason = unavailable(sources, model, destination)
     if reason:
         return reason
     action = AutomationAction("inspect_visual", {
         "sources": sources, "question": question, "model": model, "language": language,
+        "destination": destination,
     }, RiskLevel.MEDIUM)
     result = execute(action)
     if result.get("cancelled") and not result.get("error_code"):

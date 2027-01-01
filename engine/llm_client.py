@@ -1,13 +1,4 @@
-"""Reliable OmniRoute chat client for J.A.R.V.I.S.
-
-Phase 8.7/8.8:
-- Classifies provider failures for safe recovery.
-- Retries only transient failures with a bounded backoff.
-- Supports an explicitly configured fallback model on the same OmniRoute endpoint.
-- Keeps a single, non-streaming string response contract for callers.
-
-Provider selection and credentials remain the responsibility of Phase 10.
-"""
+"""OpenAI-compatible chat and single-use visual requests."""
 
 from __future__ import annotations
 
@@ -16,6 +7,8 @@ import time
 from typing import Any, Dict, Optional
 
 import requests
+
+from engine import providers
 
 
 _RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
@@ -46,19 +39,20 @@ class LLMRequestError(RuntimeError):
 
 _VISION_HELP = {
     "configuration": "Set OMNIROUTE_VISION_MODEL in Desktop\\.env and restart JARVIS.",
-    "connection": "I couldn't reach OmniRoute. Start it and check OMNIROUTE_BASE_URL.",
-    "timeout": "The vision request timed out. Check your provider's status in OmniRoute.",
-    "transport": "The vision connection failed. Check your OmniRoute URL and network.",
-    "access": "Access was denied. Check your OmniRoute key and the provider connection in OmniRoute.",
-    "provider": "No usable provider connection. Check that the vision provider is connected and enabled in OmniRoute.",
+    "connection": "I couldn't reach OmniRoute. Check that it is running and verify the API base URL.",
+    "timeout": "The vision request timed out. Check the selected provider's status.",
+    "transport": "The vision connection failed. Check the API base URL and network.",
+    "access": "Access was denied. Check the key for this connection and the provider’s access settings.",
+    "provider": "No usable provider connection. Check that the selected provider is enabled and connected.",
     "billing": "The vision provider reported a credit or billing limit. Check your plan.",
     "rate_limit": "The vision route is rate limited. Wait before making a new request.",
-    "model": "Check the exact vision model ID in Desktop\\.env and its availability in OmniRoute.",
+    "model": "Check the exact model ID and API base in Settings → AI connections. Refresh the model list and test vision.",
     "image": "The route rejected image input. Choose a vision model that accepts embedded images.",
     "size": "The image request was too large. Try one source at a time.",
     "request": "The vision request was rejected. Verify the model supports images in chat completions.",
-    "redirect": "OmniRoute redirected the request. Check OMNIROUTE_BASE_URL. The redirect was blocked.",
-    "service": "The vision service failed. Check the provider status in OmniRoute.",
+    "redirect": "A redirect was blocked. Check the provider API base URL.",
+    "route": "No compatible image endpoint is available for this model ID. Check the provider’s routing and data policies or test another model.",
+    "service": "The vision service failed. Check provider availability, then test a generated image in Settings → AI connections.",
     "blocked": "The vision provider declined this request.",
     "length": "The vision model ran out of output tokens. Try a shorter, more specific question.",
     "empty": "The vision model returned no usable answer. Check the route with python run.py --test-vision.",
@@ -82,6 +76,8 @@ def _vision_provider_error(status, error):
     if 300 <= status < 400:
         return _vision_error("redirect", status)
     for category, phrases in (
+        ("route", ("no endpoints found", "no endpoints available", "no compatible provider",
+                   "no available model provider", "no endpoints matching")),
         ("provider", ("no credentials", "no available credentials", "no active connection",
                       "no available connection", "no provider available", "provider not configured")),
         ("access", ("unauthorized", "invalid api key", "authentication failed")),
@@ -118,14 +114,13 @@ def _bounded_float(value: str, default: float, minimum: float, maximum: float) -
 
 
 class LLMClient:
-    def __init__(self) -> None:
-        self.provider = os.getenv("LLM_PROVIDER", "omniroute").strip().lower()
-        self.base_url = os.getenv(
-            "OMNIROUTE_BASE_URL", "http://localhost:20128/v1"
-        ).strip().rstrip("/")
-        self.api_key = os.getenv("OMNIROUTE_API_KEY", "").strip()
-        self.model = os.getenv("OMNIROUTE_MODEL", "Teamax").strip()
-        self.fallback_model = os.getenv("OMNIROUTE_FALLBACK_MODEL", "").strip()
+    def __init__(self, profile=None) -> None:
+        self.profile = profile or providers.environment("chat")
+        self.provider = self.profile.provider
+        self.base_url = self.profile.base_url
+        self.api_key = self.profile.key
+        self.model = self.profile.model
+        self.fallback_model = self.profile.fallback
         self.timeout = _positive_int(
             os.getenv("OMNIROUTE_TIMEOUT", "180"), 180, 1, 600
         )
@@ -137,31 +132,11 @@ class LLMClient:
         )
 
     def validate_config(self) -> None:
-        """Validate the currently supported OmniRoute configuration."""
-        if self.provider != "omniroute":
-            raise LLMRequestError(
-                "The configured LLM provider is not supported by this runtime.",
-                category="configuration",
-                retryable=False,
-                model=self.model,
-            )
-
-        missing = [
-            key
-            for key, value in (
-                ("OMNIROUTE_API_KEY", self.api_key),
-                ("OMNIROUTE_BASE_URL", self.base_url),
-                ("OMNIROUTE_MODEL", self.model),
-            )
-            if not value
-        ]
-        if missing:
-            raise LLMRequestError(
-                "Missing OmniRoute configuration: " + ", ".join(missing),
-                category="configuration",
-                retryable=False,
-                model=self.model,
-            )
+        try:
+            self.profile.validate()
+        except providers.ConfigurationError as exc:
+            raise LLMRequestError(str(exc), category="configuration", retryable=False,
+                                  model=self.model) from None
 
         if self.fallback_model and self.fallback_model == self.model:
             # Treat an identical fallback as unset; it cannot provide resilience.
@@ -218,7 +193,7 @@ class LLMClient:
     def ask_visual(self, content: list[dict], model: str, language: str) -> str:
         """Send one approved image request. Never redirect, retry or switch models."""
         self.validate_config()
-        if not model or model != os.getenv("OMNIROUTE_VISION_MODEL", "").strip():
+        if not model or model != self.model:
             raise _vision_error("configuration")
         response_language = "Hindi" if language == "hi" else "English"
         instructions = (
@@ -236,16 +211,22 @@ class LLMClient:
             # Avoid spending the entire short answer budget on reasoning. Some
             # proxies strip the toggle, so also leave room for the final answer.
             payload.update(reasoning={"enabled": False}, max_tokens=2048)
+        if self.provider == "openai":
+            payload["max_completion_tokens"] = payload.pop("max_tokens")
+        elif "nemotron-3.5-super-vl" in model.lower() or "particle-ai/particle-1" in model.lower():
+            payload["max_tokens"] = 2048
         try:
             response = requests.post(
                 f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
+                headers=self.profile.headers(),
                 json=payload, timeout=(5, min(self.timeout, 60)), allow_redirects=False,
             )
         except requests.Timeout:
             raise _vision_error("timeout") from None
         except requests.ConnectionError:
-            raise _vision_error("connection") from None
+            if self.provider == "omniroute":
+                raise _vision_error("connection") from None
+            raise _vision_error("transport") from None
         except requests.RequestException:
             raise _vision_error("transport") from None
 
@@ -256,6 +237,8 @@ class LLMClient:
             data = None
         error = data.get("error") if isinstance(data, dict) else None
         if not 200 <= status < 300 or error:
+            if isinstance(data, dict) and data.get("upstream_details"):
+                error = [error, data["upstream_details"]]
             raise _vision_provider_error(status, error)
         choices = data.get("choices") if isinstance(data, dict) else None
         first = choices[0] if isinstance(choices, list) and choices else None
@@ -270,7 +253,7 @@ class LLMClient:
     def _single_request(self, prompt: str, model: str) -> str:
         url = f"{self.base_url}/chat/completions"
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
+            **self.profile.headers(),
             "Content-Type": "application/json",
         }
         payload = {
@@ -284,7 +267,7 @@ class LLMClient:
                 url,
                 headers=headers,
                 json=payload,
-                timeout=self.timeout,
+                timeout=self.timeout, allow_redirects=False,
             )
         except requests.Timeout as exc:
             raise LLMRequestError(
@@ -309,7 +292,7 @@ class LLMClient:
             ) from exc
 
         status = getattr(response, "status_code", None)
-        if not getattr(response, "ok", False):
+        if not getattr(response, "ok", False) or (status is not None and 300 <= status < 400):
             retryable = status in _RETRYABLE_HTTP_STATUSES
             category = (
                 "rate_limit"
@@ -359,11 +342,6 @@ class LLMClient:
                 model=model,
             ) from exc
 
-        actual_model = data.get("model") if isinstance(data, dict) else None
-        provider = data.get("provider") if isinstance(data, dict) else None
-        print(f"OmniRoute response received using {actual_model or model}.")
-        if provider:
-            print(f"OmniRoute provider: {provider}")
         return content
 
     def _request_with_retries(self, prompt: str, model: str, attempts: int) -> str:
@@ -374,7 +352,7 @@ class LLMClient:
             except LLMRequestError as exc:
                 last_error = exc
                 print(
-                    f"OmniRoute {exc.category} failure for model {model} "
+                    f"{self.provider} {exc.category} failure "
                     f"(attempt {attempt + 1}/{attempts})."
                 )
                 if not exc.retryable or attempt + 1 >= attempts:
@@ -387,7 +365,7 @@ class LLMClient:
         raise last_error
 
     def ask(self, prompt: str) -> str:
-        """Send a bounded, non-streaming request through OmniRoute."""
+        """Send a bounded, non-streaming request through the selected provider."""
         self.validate_config()
         if not isinstance(prompt, str) or not prompt.strip():
             raise LLMRequestError(
@@ -397,7 +375,7 @@ class LLMClient:
                 model=self.model,
             )
 
-        print(f"OmniRoute primary model: {self.model}")
+        print(f"Chat provider: {self.provider}")
         try:
             return self._request_with_retries(
                 prompt, self.model, self.max_attempts
@@ -407,15 +385,15 @@ class LLMClient:
                 raise
 
             print(
-                "Primary OmniRoute model unavailable; trying the configured "
-                f"fallback model {self.fallback_model}."
+                "Primary model unavailable. Trying the configured "
+                "fallback model."
             )
             try:
                 result = self._request_with_retries(
                     prompt, self.fallback_model, 1
                 )
                 print(
-                    f"OmniRoute fallback succeeded using {self.fallback_model}."
+                    "Chat fallback succeeded."
                 )
                 return result
             except LLMRequestError as fallback_error:
@@ -428,14 +406,19 @@ class LLMClient:
                 ) from primary_error
 
 
-llm_client = LLMClient()
+# Kept as an injectable override for integrations. Normal requests take an
+# immutable snapshot, so applying a profile does not mutate a running request.
+llm_client = None
 
 
 def get_llm_client() -> LLMClient:
-    """Return the process-wide LLM client."""
-    return llm_client
+    if llm_client is not None:
+        return llm_client
+    try:
+        return LLMClient(providers.active("chat"))
+    except providers.ConfigurationError as exc:
+        raise LLMRequestError(str(exc), category="configuration", retryable=False) from None
 
 
 def ask_llm(prompt: str) -> str:
-    """Backward-compatible public API used by the rest of J.A.R.V.I.S."""
-    return llm_client.ask(prompt)
+    return get_llm_client().ask(prompt)

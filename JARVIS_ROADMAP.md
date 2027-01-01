@@ -328,7 +328,7 @@ Implementation checkpoint (2026-11-07, branch `phase-8-reliability-2026-11-07`):
 - [x] Run the full CI regression suite — **106 passed, 5 warnings** on 2026-11-07
 - [x] Keep full provider selection/configuration for Phase 10
 
-**Scope guard:** No direct OpenAI/Gemini/OpenRouter provider selection was added. That remains Phase 10.
+**Scope guard:** Phase 8 only added recovery. Direct provider selection is tracked in Phase 10.
 
 ### Phase 8.9 — Intelligence Integration & E2E Validation
 
@@ -477,40 +477,28 @@ Wake-word interruption remains the default. The optional adapter uses one microp
 
 # Phase 10 — AI Provider / Model Configuration
 
-This was the feature originally positioned as Phase 7 and was deliberately postponed while Desktop Automation was moved forward.
+[Connection setup and troubleshooting](docs/desktop-connections.md) covers separate Chat and Vision profiles, provider credentials and the generated-card test.
 
-The Settings system will eventually support:
+- [x] AI provider selection
+- [x] OmniRoute configuration
+- [x] OpenAI configuration
+- [x] Gemini configuration
+- [x] OpenRouter configuration
+- [x] Custom OpenAI-compatible provider
+- [x] Model configuration
+- [x] API key configuration
+- [x] Base URL configuration
+- [x] Test Connection functionality
+- [x] Secure API-key storage
+- [x] Provider/model configuration regression testing
 
-```
-AI Provider
-├── OmniRoute
-├── OpenAI
-├── Gemini
-├── OpenRouter
-└── Custom OpenAI-compatible
+- [x] Support independent provider selection for screen and camera questions
+- [x] Test exact gateway IDs and free image candidates before any real capture
+- [ ] Verify Windows DPAPI persistence under the owner’s account and test a live provider
 
-Model
-API Key
-Base URL
-Test Connection
-```
+**Checkpoint, 1 January 2027** — 572 tests passed, including 30 new provider cases. Chromium exercised the authenticated connection editor with Eel, simulated provider responses and a test secret store. Both desktop browser suites passed. Voice approval succeeded in the owner’s screenshots, followed by HTTP 503 and 404. Screen analysis remains unverified.
 
-Planned checklist:
-
-- [ ] AI provider selection
-- [ ] OmniRoute configuration
-- [ ] OpenAI configuration
-- [ ] Gemini configuration
-- [ ] OpenRouter configuration
-- [ ] Custom OpenAI-compatible provider
-- [ ] Model configuration
-- [ ] API key configuration
-- [ ] Base URL configuration
-- [ ] Test Connection functionality
-- [ ] Secure API-key storage
-- [ ] Provider/model configuration regression testing
-
-**Phase status:** ⏳ Not started
+**Phase status** 🟡 Implementation and simulated regression complete. Live Windows verification remains open.
 
 ---
 
@@ -601,7 +589,7 @@ PHASE 9
       └─ 9.7 🟡 Combined visual questions — model and device checks open
         ↓
 PHASE 10
-  ⏳ AI Provider / Model Configuration
+  🟡 AI Provider / Model Configuration — implemented, live account validation open
         ↓
 PHASE 11
   🟡 UI + Experience Polish — implementation complete, live Windows walkthrough open

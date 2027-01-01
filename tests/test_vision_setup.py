@@ -10,7 +10,7 @@ import pytest
 import requests
 from PIL import Image
 
-from engine import llm_client, vision
+from engine import vision
 
 
 def run_listing(monkeypatch, models):
@@ -70,7 +70,6 @@ def test_test_vision_command_uses_only_generated_pixels(monkeypatch, capsys, rep
     monkeypatch.setenv("OMNIROUTE_MODEL", "chat")
     monkeypatch.setenv("OMNIROUTE_VISION_MODEL", model if reply is not None else "")
     monkeypatch.setattr(sys, "argv", ["run.py", "--test-vision"])
-    monkeypatch.setattr(vision, "get_llm_client", llm_client.LLMClient)
     monkeypatch.setattr(vision, "_capture", lambda *a: pytest.fail("Live image captured"))
     monkeypatch.setattr("random.sample", lambda population, k: list("12345"))
     monkeypatch.setattr("subprocess.Popen", lambda *a, **k: pytest.fail("Started process"))
