@@ -1,0 +1,32 @@
+name: Windows desktop package
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [test-jarvis]
+    paths:
+      - .github/workflows/windows-desktop-release.yml
+      - tools/build_desktop.py
+      - tools/install_desktop.py
+      - tools/check_windows_release.py
+      - requirements-windows.lock
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: requirements-windows.lock
+      - name: Install into a disposable directory and verify encrypted profiles
+        run: python tools/check_windows_release.py
