@@ -97,8 +97,13 @@ def check_hud(browser):
     assert page.evaluate("framesDrawn") == count
     page.keyboard.press("Escape")
     page.wait_for_function("framesDrawn > " + str(count))
+    # Wait for the media query event and its final static redraw before sampling.
+    page.evaluate("""window.motionSettled = new Promise(resolve => {
+      matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',
+        () => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))), { once: true });
+    }); true""")
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_timeout(100)
+    page.wait_for_function("() => window.motionSettled", timeout=5000)
     count = page.evaluate("framesDrawn")
     page.wait_for_timeout(150)
     assert page.evaluate("framesDrawn") == count

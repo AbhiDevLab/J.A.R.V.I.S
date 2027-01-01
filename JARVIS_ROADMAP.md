@@ -525,31 +525,23 @@ The [desktop interface guide](docs/phase-11-ui.md) covers controls, automated ch
 
 # Phase 12 — Production / Release
 
-Final release preparation:
+[Windows release guide](docs/desktop-release.md) · version **1.0.0-rc1**, 1 January 2027
 
-```
-Testing
-→ Packaging
-→ Installer
-→ Environment setup
-→ Logging
-→ Crash recovery
-→ Documentation
-→ Release build
-```
+- [x] Testing — regression, browser, packaging, rollback and simulated failure checks
+- [x] Packaging — the builder selects Git-tracked desktop files and excludes personal data
+- [x] Installer — per-user Windows setup, enrollment and launch commands
+- [x] Environment setup — Windows x64 Python 3.11 lock, isolated environment, dependency, import and credential checks
+- [x] Logging — rotating startup and shutdown events without raw messages, keys or images
+- [x] Crash recovery — single-instance lock, interrupted-session detection, recovery startup and atomic preferences
+- [x] Documentation — setup, updating an existing checkout, recovery, backups, removal and provider troubleshooting
+- [x] Release build — unsigned Windows x64 release candidate ZIP with manifest and SHA-256 checksum
+- [ ] Confirm a clean Windows installation, sign-in, upgrade and recovery on the target machine
+- [ ] Verify saved connections after restart and test approved live screen, camera and voice requests
+- [ ] Complete the deferred Windows walkthroughs and record production acceptance
 
-Checklist:
+**Checkpoint** — 591 automated tests passed with six dependency warnings. Both Chromium walkthroughs passed with simulated devices. A loopback test of the packaged diagnostic reproduced 404 and 503 responses and read eight generated JPEGs with OCR. This leaves live provider availability unverified.
 
-- [ ] Testing
-- [ ] Packaging
-- [ ] Installer
-- [ ] Environment setup
-- [ ] Logging
-- [ ] Crash recovery
-- [ ] Documentation
-- [ ] Release build
-
-**Phase status:** ⏳ Not started
+**Phase status** 🟡 Release candidate built. Final Windows validation and production approval remain open.
 
 ---
 
@@ -595,7 +587,7 @@ PHASE 11
   🟡 UI + Experience Polish — implementation complete, live Windows walkthrough open
         ↓
 PHASE 12
-  ⏳ Production / Release
+  🟡 Production / Release — Windows 1.0.0-rc1 built, final acceptance pending
 ```
 
 ## Roadmap Rules

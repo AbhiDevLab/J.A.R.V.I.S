@@ -109,14 +109,17 @@ def check_vision_route(profile=None):
         return False, f"Set {profile.provider.upper()}_VISION_MODEL or choose a model in Settings → AI connections."
     digits = "".join(random.sample("123456789", 5))
     try:
-        font = ImageFont.load_default(size=112)
-    except TypeError:  # Pillow 10.0 lacks scalable default fonts.
+        font = ImageFont.truetype("arial.ttf" if os.name == "nt" else "DejaVuSans.ttf", 112)
+    except OSError:
         try:
-            font = ImageFont.truetype("arial.ttf" if os.name == "nt" else "DejaVuSans.ttf", 112)
-        except OSError:
+            font = ImageFont.load_default(size=112)
+        except TypeError:  # Pillow 10.0 lacks scalable default fonts.
             return False, "Could not draw the test card. Install Pillow 10.1 or newer."
     with Image.new("RGB", (640, 240), "white") as card:
-        ImageDraw.Draw(card).text((320, 120), digits, font=font, fill="black", anchor="mm")
+        draw = ImageDraw.Draw(card)
+        # Keep adjacent digits distinct when a gateway downsamples its input.
+        for index, digit in enumerate(digits):
+            draw.text((136 + 92 * index, 120), digit, font=font, fill="black", anchor="mm")
         url = _jpeg_url(card)
     content = [
         {"type": "text", "text": "Read the five digits in this test image. Reply with the digits only."},

@@ -24,6 +24,11 @@ from engine.helper import extract_yt_term, remove_words
 
 con = sqlite3.connect("jarvis.db")
 cursor = con.cursor()
+# A clean desktop install has no personal commands or imported contacts.
+with con:
+    con.execute("CREATE TABLE IF NOT EXISTS sys_command(id INTEGER PRIMARY KEY, name TEXT, path TEXT)")
+    con.execute("CREATE TABLE IF NOT EXISTS web_command(id INTEGER PRIMARY KEY, name TEXT, url TEXT)")
+    con.execute("CREATE TABLE IF NOT EXISTS contacts(id INTEGER PRIMARY KEY, name TEXT, mobile_no TEXT, email TEXT)")
 
 # Playing Assistant Sound Function
 @eel.expose

@@ -8,11 +8,13 @@ The project is deliberately engineered as more than a chatbot: the architecture 
 
 > **Stable/default branch:** `master`  
 > **Active development branch:** `test-jarvis`  
-> **Development status · 30 December 2026**
+> **Desktop release candidate · 1 January 2027**
 >
 > [**Desktop visual briefings**](docs/desktop-briefings.md) are available under **Briefings → Open briefing settings → Online briefings**. Enable speech, select the purple waveform and ask “What do we know about Bruce Wayne?” for a narrated visual answer. Use “That’ll be all” to close it and pause continuous listening.
 >
-> Phase 11 interface work is implemented on `test-jarvis`. Live checks for Phases 8, 9 and 11 remain open. Phase 10 [AI connections](docs/desktop-connections.md) now supports separate chat and vision providers.
+> [Windows x64 setup and recovery](docs/desktop-release.md) covers the 1.0.0-rc1 installer and updates to an existing checkout. Live validation and final release approval remain open.
+>
+> [AI connections](docs/desktop-connections.md) supports separate Chat and Vision providers. With your gateway running, use `python run.py --find-vision` to try up to four listed free image models with generated digits. Choose the successful ID under **Settings → AI connections → Vision**, test it and save. This diagnostic never captures your screen.
 >
 > [Phase 11 interface](docs/phase-11-ui.md) · [Phase 9 progress](#phase-9-progress) · [Full roadmap](JARVIS_ROADMAP.md) · [Windows checks](docs/phase-9-windows.md) · [Test results](#test-results)
 
@@ -762,9 +764,11 @@ JARVIS_AUTH_OVERLAY_SECONDS=4
 
 ## Voice authentication
 
+New installations leave voice fallback off. If you opt in, choose a private phrase and set the flag to 1. The fallback sends audio to a remote recognizer. Keep the phrase out of Git.
+
 ~~~env
-JARVIS_VOICE_ENABLED=1
-JARVIS_VOICE_PHRASE=genius billionaire playboy philanthropist
+JARVIS_VOICE_ENABLED=0
+JARVIS_VOICE_PHRASE=
 JARVIS_VOICE_TIMEOUT=20
 ~~~
 
@@ -826,7 +830,7 @@ When `run.py` is used, the application manages the main JARVIS process and hotwo
 
 ### Test results
 
-The desktop briefings revision passed **415 tests** with 6 warnings. The [briefing walkthrough](tests/ui/desktop_briefing_smoke.py) passed over a loopback Eel connection with simulated audio and source responses. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
+The 1.0.0-rc1 desktop suite passed **591 tests** with 6 warnings in an isolated development environment. Packaging checks included archive verification, rollback, user data preservation and recovery. A local HTTP fixture reproduced vision errors 404 and 503 and read generated JPEG cards using OCR. The [briefing walkthrough](tests/ui/desktop_briefing_smoke.py) passed over a loopback Eel connection with simulated audio and source responses. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
 
 Run `python -m pytest -q` from the repository root. The earlier Phase 9 results below refer to [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) on `test-jarvis`.
 
@@ -883,7 +887,7 @@ The [full development checklist](JARVIS_ROADMAP.md) tracks implementation, autom
 | 9 | Advanced voice and vision | 🟡 Implemented and regression-tested. Live hardware and vision-model checks remain open |
 | 10 | AI provider and model configuration | 🟡 [Implemented and tested](docs/desktop-connections.md). Verify live Windows profiles |
 | 11 | UI and experience polish | 🟡 [Implementation complete](docs/phase-11-ui.md). Live Windows walkthrough deferred |
-| 12 | Production and release | Planned |
+| 12 | Production and release | 🟡 [Windows installer and release candidate built](docs/desktop-release.md). Live acceptance pending |
 
 ### Phase 9 progress
 

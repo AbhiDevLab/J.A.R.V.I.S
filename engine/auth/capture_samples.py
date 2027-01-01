@@ -36,6 +36,10 @@ def main():
         cap = cv2.VideoCapture(0)
     print('Press q to stop early')
 
+    if not cap.isOpened() or face_cascade.empty():
+        cap.release()
+        raise SystemExit("Check the webcam and OpenCV face detector.")
+
     saved = 0
     seq = 1
     last_save = 0
@@ -67,7 +71,10 @@ def main():
                 crop = frame[y1:y2, x1:x2]
                 fname = f"{args.label}.{args.id}.{seq:02d}.jpg"
                 fpath = os.path.join(args.outdir, fname)
-                cv2.imwrite(fpath, crop)
+                if not cv2.imwrite(fpath, crop):
+                    cap.release()
+                    cv2.destroyAllWindows()
+                    raise SystemExit("Could not write a face sample. Check disk space and folder access.")
                 saved += 1
                 seq += 1
                 last_save = now
@@ -83,6 +90,8 @@ def main():
 
     cap.release()
     cv2.destroyAllWindows()
+    if not saved:
+        raise SystemExit('No samples saved. Try enrollment again.')
     print('Done')
 
 

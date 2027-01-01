@@ -129,6 +129,9 @@ def main():
     args = parser.parse_args()
     if args.list_models or args.test_vision or args.find_vision:
         try:
+            # Windows redirected output may otherwise fail on arrows or model names.
+            if hasattr(sys.stdout, "reconfigure") and not sys.stdout.isatty():
+                sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             return diagnostics(args)
         except providers.ConfigurationError as exc:
             sys.exit(str(exc))

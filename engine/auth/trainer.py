@@ -113,8 +113,16 @@ def train_embeddings(samples_path=SAMPLES_PATH, out_file=EMBEDDINGS_FILE, detect
     # Average embeddings per person and save
     averaged = {pid: (sum(lst) / len(lst)).tolist() for pid, lst in embeddings_per_id.items()}
 
-    with open(out_file, 'wb') as f:
-        pickle.dump(averaged, f)
+    if not averaged:
+        raise RuntimeError("No usable face samples. Capture new samples and try again.")
+    temp = out_file + ".pending"
+    try:
+        with open(temp, "wb") as f:
+            pickle.dump(averaged, f)
+        os.replace(temp, out_file)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
 
     print(f'Training complete — saved {len(averaged)} embeddings to', out_file)
 
