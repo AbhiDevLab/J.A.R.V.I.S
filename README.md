@@ -714,6 +714,8 @@ python -m venv envjarvis
 
 Install the packages listed in `requirements.txt`.
 
+For the installer’s exact versions on a fresh Windows x64 Python 3.11 environment, use `python -m pip install -r requirements-windows.lock`. For an existing working environment, keep the current environment and run `python -m pip check` after updates. The keyless wake-word dependency Porcupine 1.9.5 remains pinned for compatibility, although upstream support has ended.
+
 The current environment includes dependencies for:
 
 - Eel
@@ -830,7 +832,9 @@ When `run.py` is used, the application manages the main JARVIS process and hotwo
 
 ### Test results
 
-The 1.0.0-rc1 desktop suite passed **591 tests** with 6 warnings in an isolated development environment. Packaging checks included archive verification, rollback, user data preservation and recovery. A local HTTP fixture reproduced vision errors 404 and 503 and read generated JPEG cards using OCR. The [briefing walkthrough](tests/ui/desktop_briefing_smoke.py) passed over a loopback Eel connection with simulated audio and source responses. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
+[Regression run #140](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/53153768094) passed **591 tests** with 5 warnings and repeated 20 mocked voice tests on Windows. The [Windows package job](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/53153768231) installed 1.0.0-rc1 on Windows x64 with Python 3.11, passed dependency and app import checks, and reopened a Windows-protected dummy credential in a new process. To repeat this check in a temporary directory on Windows, run `python tools/check_windows_release.py` from a clean checkout. It downloads the locked dependencies.
+
+The local suite passed 591 tests with 6 warnings. Packaging checks included archive verification, rollback, user data preservation and recovery. A local HTTP fixture reproduced vision errors 404 and 503 and read generated JPEG cards using OCR. The [briefing walkthrough](tests/ui/desktop_briefing_smoke.py) passed over a loopback Eel connection with simulated audio and source responses. The separate [Chromium checks](tests/ui/phase11_smoke.py) passed with simulated desktop events across five window sizes. The [Windows walkthrough](docs/phase-11-ui.md#deferred-windows-walkthrough) remains open.
 
 Run `python -m pytest -q` from the repository root. The earlier Phase 9 results below refer to [`9d9e001`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/9d9e0019cd3e3a45ef34d687154789fcde7f7875) on `test-jarvis`.
 

@@ -494,6 +494,7 @@ Wake-word interruption remains the default. The optional adapter uses one microp
 
 - [x] Support independent provider selection for screen and camera questions
 - [x] Test exact gateway IDs and free image candidates before any real capture
+- [x] Verify DPAPI save and reload across Python processes on a clean [Windows runner](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/53153768231) with a dummy key
 - [ ] Verify Windows DPAPI persistence under the owner’s account and test a live provider
 
 **Checkpoint, 1 January 2027** — 572 tests passed, including 30 new provider cases. Chromium exercised the authenticated connection editor with Eel, simulated provider responses and a test secret store. Both desktop browser suites passed. Voice approval succeeded in the owner’s screenshots, followed by HTTP 503 and 404. Screen analysis remains unverified.
@@ -535,11 +536,12 @@ The [desktop interface guide](docs/phase-11-ui.md) covers controls, automated ch
 - [x] Crash recovery — single-instance lock, interrupted-session detection, recovery startup and atomic preferences
 - [x] Documentation — setup, updating an existing checkout, recovery, backups, removal and provider troubleshooting
 - [x] Release build — unsigned Windows x64 release candidate ZIP with manifest and SHA-256 checksum
+- [x] Install the 78-file payload in a clean Windows x64 Python 3.11 environment, run `pip check`, import the app, reopen a protected test credential and close a session cleanly
 - [ ] Confirm a clean Windows installation, sign-in, upgrade and recovery on the target machine
 - [ ] Verify saved connections after restart and test approved live screen, camera and voice requests
 - [ ] Complete the deferred Windows walkthroughs and record production acceptance
 
-**Checkpoint** — 591 automated tests passed with six dependency warnings. Both Chromium walkthroughs passed with simulated devices. A loopback test of the packaged diagnostic reproduced 404 and 503 responses and read eight generated JPEGs with OCR. This leaves live provider availability unverified.
+**Checkpoint, 1 January 2027** — [Regression run #140](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/53153768094) passed 591 tests and repeated 20 voice tests on Windows with simulated devices. [Windows package run #1](https://github.com/AbhiDevLab/J.A.R.V.I.S/actions/runs/53153768231) passed on the same revision, [`1e226e5`](https://github.com/AbhiDevLab/J.A.R.V.I.S/commit/1e226e534f58f9d14d7628b405dbb5b2b0d1b77b). Both Chromium walkthroughs passed locally. A loopback test of the packaged diagnostic reproduced 404 and 503 responses and read eight generated JPEGs with OCR. This leaves live provider availability unverified.
 
 **Phase status** 🟡 Release candidate built. Final Windows validation and production approval remain open.
 
